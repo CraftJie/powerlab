@@ -1,99 +1,87 @@
 # 部署到 GitHub Pages
 
-本目录是独立的 Vue 3 + Vite 项目，可单独作为一个 GitHub 仓库发布。
-推荐使用 GitHub Actions 自动构建，推送代码后由 GitHub 完成 `pnpm install`、`vite build`
-并把 `dist` 发布为静态站点，本机不需要保留构建产物。
+站点已上线：**https://craftjie.github.io/powerlab/**
 
-- 项目页地址：`https://<用户名>.github.io/<仓库名>/`
-- 用户页地址：`https://<用户名>.github.io/`（仅当仓库名就叫 `<用户名>.github.io`）
+仓库：https://github.com/CraftJie/powerlab
+
+## 当前生效的部署方式
+
+`gh-pages` 分支 + Pages 分支发布。仓库里有两个长期分支：
+
+| 分支 | 内容 | 作用 |
+| --- | --- | --- |
+| `main` | 源码 | 日常开发，改这里 |
+| `gh-pages` | 构建产物 | Pages 从这里取文件对外提供站点 |
+
+Pages 设置：**Settings → Pages → Source = Deploy from a branch，分支 `gh-pages`，目录 `/ (root)`**。
+
+也就是说，`main` 上改完代码不会自动上线，需要重新构建并推送 `gh-pages`（见下方"更新网站"）。
 
 ## 已经做好的适配
 
 | 问题 | 处理 |
 | --- | --- |
-| 静态资源指到根路径导致白屏 | `vite.config.ts` 的 `base` 改为读取 `VITE_BASE`，由 CI 自动注入 `/<仓库名>/` |
-| 刷新子路由返回 404 | 构建后把 `index.html` 复制为 `404.html`，Pages 回退到它，Vue Router 再接管路由 |
-| Pages 发布权限与流程 | `.github/workflows/deploy.yml` 使用官方 `deploy-pages` 流程，只需在仓库设置里把 Source 选为 GitHub Actions |
-| Jekyll 处理干扰 | `public/.nojekyll`，保证以 `_` 开头的资源不被忽略 |
+| 静态资源指到根路径导致白屏 | `vite.config.ts` 的 `base` 读取 `VITE_BASE`，发布时注入 `/powerlab/` |
+| 刷新子路由返回 404 | 构建后把 `index.html` 复制成 `404.html`，Pages 回退到它，Vue Router 再接管路由 |
+| Jekyll 处理干扰 | `public/.nojekyll` |
+| 中文文件名 | `.gitattributes` 统一换行符，避免跨平台差异 |
 
-本地开发完全不受影响：不设 `VITE_BASE` 时 `base` 就是 `/`，
-`打开网站.cmd` 和 `pnpm dev` 的行为与之前一致。
+本地开发完全不受影响：不设 `VITE_BASE` 时 `base` 就是 `/`，`打开网站.cmd` 照旧。
 
-## 方式一：GitHub Actions（推荐）
+## 更新网站
 
-### 1. 创建仓库并推送
+双击 **发布网站.cmd**。它会依次执行构建、生成 `404.html`、把 `dist` 推送到 `gh-pages` 分支，
+推到 GitHub 后 Pages 会自动重建，约一分钟后生效。
 
-在 GitHub 上新建**公开**仓库（免费账号的 Pages 只对公开仓库开放），然后在本目录执行：
-
-```bash
-git remote add origin https://github.com/<用户名>/<仓库名>.git
-git push -u origin main
-```
-
-如果本机还没有提交过，先在项目目录执行：
+脚本内部等价于：
 
 ```bash
-git add -A
-git commit -m "init"
-```
-
-### 2. 开启 Pages
-
-进入仓库 **Settings → Pages**，把 **Source** 从 `Deploy from a branch` 改为 **`GitHub Actions`**。
-
-### 3. 等待发布
-
-推送后 **Actions** 页面会出现 `Deploy to GitHub Pages`，约 1 分钟后完成，
-站点地址显示在该次运行的 `deploy` 任务里。之后每次 push 到 `main` 都会自动重新发布。
-
-首次推送前的自查（可选，确认能在 CI 环境构建通过）：
-
-```bash
-pnpm build
-```
-
-## 方式二：手动推送构建产物（不用 Actions）
-
-适合不熟悉 Actions、或想精确控制发布内容的情况。
-
-```bash
-# 在项目目录构建，仓库名替换成你自己的
-VITE_BASE=/<仓库名>/ pnpm build
-
-# 把 dist 单独发布到 gh-pages 分支
-cd dist
-git init -b gh-pages
-git add -A
+VITE_BASE=/powerlab/ pnpm build          # 构建（含 postbuild 生成 404.html）
+cd dist && git init -b gh-pages && git add -A
 git commit -m "deploy"
-git remote add origin https://github.com/<用户名>/<仓库名>.git
-git push -f origin gh-pages
+git push -f https://github.com/CraftJie/powerlab.git gh-pages
 ```
 
-然后在 **Settings → Pages** 里选择 `Deploy from a branch`，分支选 `gh-pages`、目录选 `/ (root)`。
+> Windows PowerShell 设置环境变量的写法是 `$env:VITE_BASE="/powerlab/"`，
+> 命令提示符用 `set VITE_BASE=/powerlab/`。
+> Git Bash 里直接写 `VITE_BASE=/powerlab/ pnpm build` 会被当成路径改写，
+> 需要加 `MSYS_NO_PATHCONV=1` 前缀。
 
-> Windows PowerShell 设置环境变量的写法是 `$env:VITE_BASE="/<仓库名>/"`，
-> 命令提示符用 `set VITE_BASE=/<仓库名>/`。
-> 注意不要在 Git Bash 里直接写 `VITE_BASE=/仓库名/ pnpm build`，
-> Git Bash 会把 `/仓库名/` 当成路径转换掉，需要加 `MSYS_NO_PATHCONV=1` 前缀。
+推送需要 GitHub 凭据。若提示认证失败，先在终端执行一次 `gh auth setup-git`。
 
-## 部署到用户页或自定义域名
+## 可选的升级：改成推送即自动发布
 
-- 用户页（仓库名 = `<用户名>.github.io`）：`base` 保持 `/`，工作流会自动判断，无需改动。
-- 自定义域名：在 `public/` 下放一个 `CNAME` 文件，内容写域名，`base` 同样保持 `/`。
+仓库里已经准备好了 `.github/workflows/deploy.yml`，推送后由 GitHub Actions
+自动完成 `pnpm install`、构建和发布，不再需要手动跑 `发布网站.cmd`。
+
+启用步骤：
+
+1. 把本地仓库推送上去（该文件当前还没上传）：`git push origin main`
+2. 仓库 **Settings → Pages**，把 **Source** 改为 **`GitHub Actions`**
+3. 之后每次 push 到 `main` 都会自动发布
+
+工作流里 `VITE_BASE` 会按仓库名自动推导：仓库名是 `<用户名>.github.io` 时用 `/`，
+其他仓库名用 `/<仓库名>/`。
+
+> 如果 `git push` 报 workflow 相关权限错误，说明本机 gh 的 token 缺少 `workflow` 权限，
+> 执行 `gh auth refresh -s workflow` 重新授权后再推送。
+
+## 换仓库名或换账号时
+
+需要同步修改三处：
+
+1. `DEPLOY.md` 与 `发布网站.cmd` 里的仓库地址
+2. 发布时的 `VITE_BASE`：仓库名是 `<用户名>.github.io` 时用 `/`，否则用 `/<仓库名>/`
+3. 工作流会自动推导，无需改动
 
 ## 常见问题
 
 **页面空白，控制台报 404 找不到 `/assets/xxx.js`**
-`base` 与仓库名不匹配。确认工作流里的 `VITE_BASE` 注入正确，
-或手动构建时传入了 `/<仓库名>/`。
+`base` 与仓库名不匹配。确认构建时 `VITE_BASE=/powerlab/`（对应仓库名 powerlab）。
 
 **首页正常，点进某个工具后刷新变成 404**
-`dist/404.html` 没有生成。确认构建命令走的是 `package.json` 里的 `build`
-（它会在 `vite build` 之后执行 `node scripts/postbuild.mjs`）。
-
-**Actions 报 `ERR_PNPM_OUTDATED_LOCKFILE`**
-`package.json` 的依赖与 `pnpm-lock.yaml` 不一致。本地执行 `pnpm install`
-后提交更新过的锁文件。
+`dist/404.html` 没有生成。确认构建走的是 `package.json` 里的 `build`，
+它会在 `vite build` 之后执行 `node scripts/postbuild.mjs`。
 
 **发布成功但仍是旧内容**
 浏览器缓存。用无痕窗口确认，或在 Pages 设置里重新触发一次部署。
