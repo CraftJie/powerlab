@@ -1,0 +1,4182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>滤波器设计器 · 原型、阶数与规格</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f7fb;
+        --card: #ffffff;
+        --soft: #eef0f6;
+        --line: #e4e6ef;
+        --line2: #eef0f6;
+        --ink: #242738;
+        --ink2: #555b71;
+        --ink3: #747a90;
+        --radius: 12px;
+        --c: #5654d4;
+        --tint: rgba(86, 84, 212, 0.07);
+        --tintb: rgba(86, 84, 212, 0.22);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family:
+          'Inter',
+          'Helvetica Neue',
+          -apple-system,
+          'Segoe UI',
+          'PingFang SC',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        font-size: 14px;
+      }
+      button,
+      select,
+      input {
+        font-family: inherit;
+      }
+      sub,
+      sup {
+        font-size: 0.72em;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 18px;
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+      }
+      .logo {
+        width: 34px;
+        height: 34px;
+        flex: 0 0 auto;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #2563eb, #7c3aed);
+        display: grid;
+        place-items: center;
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 680;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+      }
+      .brand p {
+        margin: 2px 0 0;
+        font-size: 11px;
+        color: var(--ink3);
+      }
+      .top-tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 11px 5px 9px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 99px;
+        cursor: pointer;
+        font-size: 11.5px;
+        color: var(--ink2);
+        transition: 0.16s;
+        white-space: nowrap;
+      }
+      .toggle:hover {
+        border-color: #c8d3e3;
+      }
+      .toggle .sw {
+        width: 24px;
+        height: 14px;
+        border-radius: 99px;
+        background: #dfe5ee;
+        position: relative;
+        transition: 0.18s;
+      }
+      .toggle .sw::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 10px;
+        height: 10px;
+        border-radius: 99px;
+        background: var(--card);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        transition: 0.18s;
+      }
+      .toggle[aria-pressed='true'] {
+        color: #1d4ed8;
+        border-color: #bfd3f5;
+        background: #f2f7ff;
+      }
+      .toggle[aria-pressed='true'] .sw {
+        background: #2563eb;
+      }
+      .toggle[aria-pressed='true'] .sw::after {
+        left: 12px;
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: 226px minmax(0, 1fr);
+        align-items: start;
+      }
+      .rail {
+        position: sticky;
+        top: 55px;
+        height: calc(100vh - 55px);
+        overflow-y: auto;
+        background: var(--card);
+        border-right: 1px solid var(--line);
+        padding: 14px 10px 40px;
+      }
+      .grp-label {
+        font-size: 9.5px;
+        letter-spacing: 0.14em;
+        color: var(--ink3);
+        font-weight: 700;
+        padding: 0 10px;
+        margin: 13px 0 5px;
+        text-transform: uppercase;
+      }
+      .grp:first-child .grp-label {
+        margin-top: 2px;
+      }
+      .rail-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        padding: 7px 9px;
+        border: 0;
+        background: transparent;
+        border-radius: 10px;
+        cursor: pointer;
+        text-align: left;
+        color: var(--ink2);
+        position: relative;
+        transition: background 0.15s;
+      }
+      .rail-item:hover {
+        background: var(--soft);
+      }
+      .rail-item.on {
+        background: var(--tint);
+      }
+      .rail-item.on::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 7px;
+        bottom: 7px;
+        width: 3px;
+        border-radius: 2px;
+        background: var(--c);
+      }
+      .rail-item.on .ri-b {
+        color: var(--ink);
+        font-weight: 650;
+      }
+      .ri-ic {
+        flex: 0 0 auto;
+        width: 44px;
+        height: 22px;
+      }
+      .ri-ic svg {
+        display: block;
+        overflow: visible;
+      }
+      .ri-t {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.3;
+        min-width: 0;
+      }
+      .ri-b {
+        font-size: 12.3px;
+        font-weight: 560;
+        white-space: nowrap;
+      }
+      .ri-s {
+        font-size: 9.5px;
+        color: var(--ink3);
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+
+      main {
+        padding: 15px 17px 50px;
+        min-width: 0;
+      }
+      .hero {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 14px;
+        margin: 2px 2px 12px;
+        flex-wrap: wrap;
+      }
+      .hero h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 690;
+        letter-spacing: 0.2px;
+      }
+      .hero .sub {
+        margin: 6px 0 0;
+        font-size: 12.3px;
+        color: var(--ink2);
+        line-height: 1.65;
+        max-width: 66ch;
+      }
+      .badges {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding-bottom: 2px;
+      }
+      .badge {
+        font-size: 10.5px;
+        padding: 3px 9px;
+        border-radius: 99px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        color: var(--ink2);
+        white-space: nowrap;
+      }
+      .badge.acc {
+        background: var(--tint);
+        border-color: var(--tintb);
+        color: var(--c);
+        font-weight: 600;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 334px;
+        grid-template-areas: 'plot side' 'info side' 'coef side';
+        gap: 13px;
+        align-items: start;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 13px 15px 15px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+      }
+      .card-hd {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+      .card-hd h3 {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0;
+        font-size: 12.5px;
+        font-weight: 660;
+        color: var(--ink2);
+      }
+      .card-hd h3::before {
+        content: '';
+        width: 3px;
+        height: 12px;
+        border-radius: 2px;
+        background: var(--c);
+      }
+      .plot-card {
+        grid-area: plot;
+        padding-bottom: 8px;
+      }
+      .side {
+        grid-area: side;
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+      }
+      .info-card {
+        grid-area: info;
+      }
+      .coef-card {
+        grid-area: coef;
+      }
+
+      .tabs {
+        display: inline-flex;
+        background: var(--soft);
+        border-radius: 9px;
+        padding: 2px;
+        gap: 1px;
+        flex-wrap: wrap;
+      }
+      .tabs button {
+        border: 0;
+        background: transparent;
+        font-size: 11px;
+        color: var(--ink3);
+        cursor: pointer;
+        padding: 4px 9px;
+        border-radius: 7px;
+        transition: 0.14s;
+        white-space: nowrap;
+      }
+      .tabs button.on {
+        background: var(--card);
+        color: var(--ink);
+        font-weight: 600;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.09);
+      }
+      .seg {
+        display: inline-flex;
+        background: var(--soft);
+        border-radius: 8px;
+        padding: 2px;
+        gap: 1px;
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        font-size: 10.5px;
+        color: var(--ink3);
+        cursor: pointer;
+        padding: 3px 8px;
+        border-radius: 6px;
+      }
+      .seg button.on {
+        background: var(--card);
+        color: var(--ink);
+        font-weight: 600;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.09);
+      }
+
+      .cmpbar {
+        display: none;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: -2px 0 9px;
+        align-items: center;
+      }
+      .cmpbar.on {
+        display: flex;
+      }
+      .cmpbar .lbl {
+        font-size: 10.5px;
+        color: var(--ink3);
+        margin-right: 2px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 10.5px;
+        padding: 3px 8px;
+        border-radius: 99px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink3);
+        cursor: pointer;
+        transition: 0.14s;
+      }
+      .chip i {
+        width: 7px;
+        height: 7px;
+        border-radius: 99px;
+        background: var(--c);
+        opacity: 0.42;
+      }
+      .chip.on {
+        color: var(--ink2);
+        font-weight: 560;
+      }
+      .chip.on i {
+        opacity: 1;
+      }
+
+      .plot-wrap {
+        position: relative;
+        height: 428px;
+      }
+      #plot {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: pan-y;
+      }
+      .tip {
+        position: absolute;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.1s;
+        background: rgba(15, 23, 42, 0.93);
+        color: var(--card);
+        font-size: 11px;
+        line-height: 1.55;
+        padding: 6px 9px;
+        border-radius: 8px;
+        white-space: nowrap;
+        z-index: 6;
+        transform: translate(-50%, -118%);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+        font-variant-numeric: tabular-nums;
+      }
+      .tip .k {
+        color: #9fb0c9;
+      }
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        padding: 8px 4px 0;
+        font-size: 10.6px;
+        color: var(--ink2);
+      }
+      .legend .lg {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .legend svg {
+        display: block;
+        overflow: visible;
+      }
+      .legend .hint {
+        color: var(--ink3);
+        margin-left: auto;
+      }
+      .note {
+        font-size: 10.3px;
+        color: var(--ink3);
+        padding: 6px 4px 0;
+        line-height: 1.6;
+      }
+
+      .live {
+        font-size: 9.5px;
+        color: #059669;
+        background: #ecfdf5;
+        border: 1px solid #d1fae5;
+        padding: 2px 7px;
+        border-radius: 99px;
+        font-weight: 600;
+      }
+      .sec {
+        font-size: 9.5px;
+        letter-spacing: 0.1em;
+        color: var(--ink3);
+        font-weight: 700;
+        margin: 14px 0 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .sec::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--line);
+      }
+      .famgrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+      }
+      .fam {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 8px;
+        padding: 6px 8px;
+        cursor: pointer;
+        text-align: left;
+        transition: 0.14s;
+      }
+      .fam b {
+        display: block;
+        font-size: 11.3px;
+        font-weight: 600;
+        color: var(--ink2);
+      }
+      .fam i {
+        display: block;
+        font-style: normal;
+        font-size: 9.5px;
+        color: var(--ink3);
+        margin-top: 1px;
+      }
+      .fam:hover {
+        border-color: #cfd9e8;
+      }
+      .fam.on {
+        border-color: var(--tintb);
+        background: var(--tint);
+      }
+      .fam.on b {
+        color: var(--c);
+      }
+      .fam[disabled] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .param {
+        margin: 0 0 11px;
+      }
+      .param-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 4px;
+      }
+      .param-top label {
+        font-size: 11.8px;
+        color: var(--ink2);
+        font-weight: 550;
+      }
+      .param-top label i {
+        font-style: italic;
+        color: var(--ink3);
+        font-size: 10px;
+        margin-left: 3px;
+      }
+      .vinput {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        background: var(--soft);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 1px 5px 1px 7px;
+      }
+      .vinput:focus-within {
+        border-color: #a9c2ee;
+        background: var(--card);
+      }
+      .vinput input {
+        width: 74px;
+        border: 0;
+        background: transparent;
+        font: inherit;
+        font-size: 11.8px;
+        text-align: right;
+        color: var(--ink);
+        outline: none;
+        font-variant-numeric: tabular-nums;
+        padding: 1px 0;
+      }
+      .vinput span {
+        font-size: 9.5px;
+        color: var(--ink3);
+      }
+      input[type='range'] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 18px;
+        background: transparent;
+        cursor: pointer;
+        display: block;
+      }
+      input[type='range']::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 99px;
+        background: linear-gradient(
+          90deg,
+          var(--c) 0 var(--p, 50%),
+          var(--line) var(--p, 50%) 100%
+        );
+      }
+      input[type='range']::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 12px;
+        height: 12px;
+        margin-top: -4px;
+        border-radius: 99px;
+        background: var(--card);
+        border: 2.5px solid var(--c);
+        box-shadow: 0 1px 3px rgba(16, 24, 40, 0.18);
+      }
+      input[type='range']::-moz-range-track {
+        height: 4px;
+        border-radius: 99px;
+        background: var(--line);
+      }
+      input[type='range']::-moz-range-progress {
+        height: 4px;
+        border-radius: 99px;
+        background: var(--c);
+      }
+      input[type='range']::-moz-range-thumb {
+        width: 9px;
+        height: 9px;
+        border-radius: 99px;
+        background: var(--card);
+        border: 2.5px solid var(--c);
+      }
+
+      .btn {
+        border: 1px solid var(--tintb);
+        background: var(--tint);
+        color: var(--c);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 11.3px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.14s;
+        width: 100%;
+      }
+      .btn:hover {
+        background: var(--c);
+        color: var(--card);
+        border-color: var(--c);
+      }
+      .hintline {
+        font-size: 10px;
+        color: var(--ink3);
+        line-height: 1.6;
+        margin-top: 6px;
+      }
+      .verdict {
+        margin-top: 7px;
+        font-size: 10.5px;
+        line-height: 1.7;
+        padding: 7px 9px;
+        border-radius: 8px;
+        display: none;
+      }
+      .verdict.on {
+        display: block;
+      }
+      .verdict.ok {
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #d1fae5;
+      }
+      .verdict.bad {
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fee2e2;
+      }
+
+      .comp-block {
+        border-top: 1px dashed var(--line);
+        padding-top: 9px;
+        margin-top: 4px;
+      }
+      .comp-hd {
+        font-size: 9.5px;
+        color: var(--ink3);
+        letter-spacing: 0.05em;
+        margin-bottom: 5px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .comp {
+        font-size: 10.3px;
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: var(--soft);
+        border: 1px solid var(--line);
+        color: var(--ink2);
+      }
+      .comp b {
+        color: var(--ink);
+        font-weight: 650;
+        margin-left: 3px;
+      }
+
+      .mgrid {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 7px 10px;
+        margin: 0;
+        font-size: 11.5px;
+      }
+      .mgrid dt {
+        color: var(--ink3);
+        white-space: nowrap;
+      }
+      .mgrid dd {
+        margin: 0;
+        text-align: right;
+        font-weight: 600;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .mgrid dd em {
+        font-style: normal;
+        color: var(--ink3);
+        font-weight: 500;
+        font-size: 9.5px;
+        margin-left: 3px;
+      }
+      .ok {
+        color: #059669;
+      }
+      .bad {
+        color: #dc2626;
+      }
+
+      .info-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 194px;
+        gap: 18px;
+      }
+      .formula {
+        background: var(--soft);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 13px;
+        margin: 0 0 11px;
+        overflow-x: auto;
+        font-family: 'Cambria Math', 'Latin Modern Math', Cambria, Georgia, serif;
+        color: var(--ink);
+        line-height: 1.95;
+      }
+      .fmain {
+        font-size: 15px;
+        white-space: nowrap;
+      }
+      .fsub {
+        font-size: 11.8px;
+        color: var(--ink2);
+        margin-top: 4px;
+        line-height: 1.9;
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+      .fsub span {
+        display: inline-block;
+        margin-right: 18px;
+      }
+      .frac {
+        display: inline-flex;
+        flex-direction: column;
+        vertical-align: middle;
+        text-align: center;
+        margin: 0 3px;
+        line-height: 1.3;
+      }
+      .frac .fn {
+        border-bottom: 1.2px solid var(--ink);
+        padding: 0 6px 1px;
+      }
+      .frac .fd {
+        padding: 1px 6px 0;
+      }
+      .plist {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 6px;
+      }
+      .plist li {
+        position: relative;
+        padding-left: 14px;
+        font-size: 12px;
+        line-height: 1.72;
+        color: var(--ink2);
+      }
+      .plist li::before {
+        content: '';
+        position: absolute;
+        left: 1px;
+        top: 8px;
+        width: 5px;
+        height: 5px;
+        border-radius: 99px;
+        background: var(--c);
+        opacity: 0.55;
+      }
+      .plist li b {
+        color: var(--ink);
+        font-weight: 640;
+      }
+      .impl {
+        margin-top: 9px;
+        font-size: 11px;
+        color: var(--ink3);
+        line-height: 1.65;
+        background: var(--soft);
+        border-left: 2px solid var(--tintb);
+        padding: 6px 10px;
+        border-radius: 0 7px 7px 0;
+      }
+      .pz-hd {
+        font-size: 9.5px;
+        color: var(--ink3);
+        margin-bottom: 3px;
+        text-align: center;
+      }
+      .pz svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .pz-note {
+        margin-top: 4px;
+        font-size: 9.8px;
+        color: var(--ink3);
+        line-height: 1.55;
+        text-align: center;
+      }
+
+      .code-tabs {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+      }
+      .code-tabs button {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 7px;
+        padding: 3px 9px;
+        font-size: 10.5px;
+        color: var(--ink3);
+        cursor: pointer;
+      }
+      .code-tabs button.on {
+        background: var(--ink);
+        color: var(--card);
+        border-color: var(--ink);
+      }
+      pre.coef {
+        margin: 0;
+        background: var(--ink);
+        color: #e2e8f0;
+        border-radius: 10px;
+        padding: 11px 13px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10.5px;
+        line-height: 1.75;
+        overflow-x: auto;
+        white-space: pre;
+      }
+      .tools {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+      }
+      .tool {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 7px;
+        padding: 4px 10px;
+        font-size: 10.5px;
+        color: var(--ink2);
+        cursor: pointer;
+        transition: 0.14s;
+      }
+      .tool:hover {
+        border-color: var(--c);
+        color: var(--c);
+      }
+      .foot {
+        margin-top: 14px;
+        font-size: 10px;
+        color: var(--ink3);
+        text-align: center;
+        line-height: 1.7;
+      }
+
+      @media (max-width: 1080px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: 'plot' 'side' 'info' 'coef';
+        }
+        .info-body {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .pz {
+          max-width: 250px;
+          margin: 0 auto;
+        }
+      }
+      @media (max-width: 860px) {
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .rail {
+          position: sticky;
+          top: 55px;
+          z-index: 20;
+          height: auto;
+          display: flex;
+          gap: 6px;
+          overflow-x: auto;
+          padding: 8px 10px;
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+          scrollbar-width: none;
+        }
+        .rail::-webkit-scrollbar {
+          display: none;
+        }
+        .grp {
+          display: contents;
+        }
+        .grp-label {
+          display: none;
+        }
+        .rail-item {
+          width: auto;
+          flex: 0 0 auto;
+          border: 1px solid var(--line);
+          background: var(--card);
+          padding: 5px 10px 5px 7px;
+          border-radius: 99px;
+          gap: 6px;
+        }
+        .rail-item.on::before {
+          display: none;
+        }
+        .ri-ic {
+          width: 28px;
+          height: 17px;
+        }
+        .ri-s {
+          display: none;
+        }
+        .ri-b {
+          font-size: 11.5px;
+          font-weight: 520;
+        }
+        main {
+          padding: 12px 12px 44px;
+        }
+      }
+      @media (max-width: 620px) {
+        .topbar {
+          padding: 8px 12px;
+        }
+        .brand p {
+          display: none;
+        }
+        .brand h1 {
+          font-size: 13.5px;
+        }
+        .hero h2 {
+          font-size: 17.5px;
+        }
+        .plot-wrap {
+          height: 352px;
+        }
+        .card {
+          padding: 11px 12px 13px;
+          border-radius: 12px;
+        }
+        .legend {
+          gap: 10px;
+          font-size: 10px;
+        }
+        .legend .hint {
+          display: none;
+        }
+        .fmain {
+          font-size: 13.5px;
+        }
+        .mgrid {
+          font-size: 11px;
+        }
+      }
+
+      [data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #171820;
+        --card: #20212d;
+        --soft: #2b2d3b;
+        --line: #353747;
+        --line2: #353747;
+        --ink: #ebecf5;
+        --ink2: #bec1d5;
+        --ink3: #a1a5bd;
+      }
+      body {
+        background: var(--bg);
+        font-size: 13px;
+      }
+      .workbench-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 0 14px;
+      }
+      .toolbar-title {
+        font-size: 11px;
+        color: var(--ink3);
+        letter-spacing: 0.05em;
+      }
+      .shell {
+        display: block;
+      }
+      .rail {
+        position: static;
+        top: auto;
+        display: flex;
+        gap: 9px;
+        height: auto;
+        overflow-x: auto;
+        overflow-y: hidden;
+        background: none;
+        border: 0;
+        padding: 0 0 20px;
+        scrollbar-width: thin;
+      }
+      .grp {
+        display: contents;
+      }
+      .grp-label {
+        display: none;
+      }
+      .rail-item {
+        flex: 1 0 125px;
+        width: auto;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 10px;
+        padding: 12px;
+        gap: 10px;
+        min-height: 62px;
+      }
+      .rail-item.on {
+        border-color: var(--c);
+        background: var(--tint);
+      }
+      .rail-item.on::before {
+        display: none;
+      }
+      .rail-item:hover {
+        border-color: var(--c);
+      }
+      .ri-ic {
+        width: 36px;
+        height: 22px;
+      }
+      .ri-ic svg {
+        width: 36px;
+      }
+      .ri-b {
+        font-size: 12px;
+      }
+      .ri-s {
+        font-size: 9px;
+        margin-top: 3px;
+      }
+      main {
+        padding: 0;
+      }
+      .hero {
+        margin: 0 0 12px;
+        align-items: center;
+      }
+      .hero h2 {
+        font-size: 14px;
+      }
+      .hero .sub {
+        margin-top: 2px;
+        font-size: 11px;
+        max-width: 90ch;
+      }
+      .badge {
+        font-size: 10px;
+        background: var(--card);
+      }
+      .layout {
+        grid-template-columns: minmax(0, 1fr) 310px;
+        gap: 16px;
+      }
+      .card {
+        padding: 17px 18px;
+        box-shadow: none;
+      }
+      .plot-wrap {
+        height: 440px;
+      }
+      .plot-card {
+        padding-bottom: 13px;
+      }
+      .card-hd {
+        margin-bottom: 14px;
+      }
+      .tabs {
+        gap: 3px;
+        padding: 3px;
+      }
+      .tabs button {
+        padding: 6px 11px;
+        font-size: 11px;
+      }
+      .seg button {
+        padding: 5px 8px;
+      }
+      .param {
+        margin-bottom: 15px;
+      }
+      .param-top label {
+        font-size: 12px;
+      }
+      .vinput {
+        padding: 3px 6px;
+      }
+      .fam {
+        padding: 8px 10px;
+      }
+      .fam b {
+        font-size: 11px;
+      }
+      .sec {
+        font-size: 10px;
+        margin: 18px 0 10px;
+      }
+      .side {
+        gap: 16px;
+      }
+      .toggle {
+        background: var(--card);
+        color: var(--ink2);
+        border-color: var(--line);
+        font-size: 11px;
+        padding: 7px 12px;
+      }
+      .toggle[aria-pressed='true'] {
+        background: var(--tint);
+        color: var(--c);
+        border-color: var(--tintb);
+      }
+      .toggle[aria-pressed='true'] .sw {
+        background: var(--c);
+      }
+      .code-tabs button.on,
+      pre.coef {
+        background: #252638;
+        color: #eaebf6;
+        border-color: #252638;
+      }
+      .code-tabs button {
+        padding: 5px 10px;
+      }
+      .tool {
+        padding: 7px 12px;
+      }
+      .foot {
+        padding: 10px 0;
+        margin-top: 14px;
+        font-size: 10px;
+      }
+      .formula {
+        font-size: 13px;
+      }
+      #pzBox svg text {
+        fill: var(--ink3);
+      }
+      .legend svg line {
+        stroke: currentColor;
+      }
+      .tabs button.on,
+      .seg button.on {
+        background: var(--card);
+        color: var(--ink);
+      }
+      [data-theme='dark'] .live {
+        background: #203b36;
+        border-color: #31584d;
+        color: #91d5b6;
+      }
+      [data-theme='dark'] .verdict.ok {
+        background: #203b36;
+        color: #91d5b6;
+        border-color: #31584d;
+      }
+      [data-theme='dark'] .verdict.bad {
+        background: #422b33;
+        color: #f0a7b0;
+        border-color: #63404b;
+      }
+      :focus-visible {
+        outline: 2px solid var(--c);
+        outline-offset: 3px;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (max-width: 1080px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr) 290px;
+          grid-template-areas: 'plot side' 'info side' 'coef side';
+        }
+        .info-body {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .rail-item {
+          flex-basis: 112px;
+        }
+      }
+      @media (max-width: 800px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: 'plot' 'side' 'info' 'coef';
+        }
+        .side {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          align-items: start;
+        }
+        .rail {
+          position: static;
+          padding: 0 0 14px;
+        }
+        .rail-item {
+          flex: 0 0 auto;
+          min-height: 47px;
+          padding: 8px 11px;
+        }
+        .ri-s {
+          display: none;
+        }
+        .ri-ic {
+          width: 28px;
+        }
+        .hero {
+          align-items: flex-start;
+        }
+        .badges {
+          gap: 4px;
+        }
+        .plot-wrap {
+          height: 390px;
+        }
+        .info-body {
+          grid-template-columns: minmax(0, 1fr) 180px;
+        }
+      }
+      @media (max-width: 520px) {
+        .side {
+          grid-template-columns: 1fr;
+        }
+        .card {
+          padding: 13px 12px;
+        }
+        .plot-wrap {
+          height: 350px;
+        }
+        .hero {
+          display: block;
+        }
+        .badges {
+          margin-top: 10px;
+        }
+        .info-body {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .tabs button {
+          padding: 6px 7px;
+          font-size: 10px;
+        }
+        .card-hd {
+          gap: 8px;
+        }
+        .toolbar-title {
+          font-size: 10px;
+        }
+        .top-tools {
+          gap: 5px;
+        }
+        .toggle {
+          padding: 6px 8px;
+          font-size: 10px;
+        }
+        .legend .hint {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+    <script>
+      document.documentElement.dataset.theme =
+        new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light'
+    </script>
+  </head>
+  <body>
+    <div class="workbench-toolbar">
+      <span class="toolbar-title">01 / 选择滤波器类型</span>
+      <div class="top-tools">
+        <button class="toggle" id="digBtn" aria-pressed="false">
+          <span class="sw"></span>数字域</button
+        ><button class="toggle" id="cmpBtn" aria-pressed="false">
+          <span class="sw"></span>叠加对比
+        </button>
+      </div>
+    </div>
+
+    <div class="shell">
+      <nav class="rail" id="rail" aria-label="滤波器类型"></nav>
+      <main>
+        <div class="hero">
+          <div>
+            <h2 id="heroTitle">—</h2>
+            <p class="sub" id="heroSub"></p>
+          </div>
+          <div class="badges" id="heroBadges"></div>
+        </div>
+
+        <div class="layout">
+          <section class="card plot-card">
+            <div class="card-hd">
+              <div class="tabs" id="viewTabs">
+                <button data-v="bode" class="on">幅频 · 相频</button>
+                <button data-v="group">群时延</button>
+                <button data-v="impulse">冲激响应</button>
+                <button data-v="step">阶跃响应</button>
+              </div>
+              <div class="seg" id="spanSeg">
+                <button data-span="2">窄</button><button data-span="4" class="on">标准</button
+                ><button data-span="6">宽</button>
+              </div>
+            </div>
+            <div class="cmpbar" id="cmpBar"></div>
+            <div class="plot-wrap" id="plotWrap">
+              <canvas
+                id="plot"
+                role="img"
+                aria-label="当前滤波器响应曲线；数值与参数见关键指标区域"
+              ></canvas>
+              <div class="tip" id="tip"></div>
+            </div>
+            <div class="legend" id="legend"></div>
+            <div class="note" id="plotNote"></div>
+          </section>
+
+          <div class="side">
+            <section class="card param-card">
+              <div class="card-hd">
+                <h3>设计参数</h3>
+                <span class="live">实时</span>
+              </div>
+              <div class="sec">设计方法</div>
+              <div class="famgrid" id="famGrid"></div>
+              <div id="paramBody"></div>
+              <div id="specBlock"></div>
+              <div class="comp-block">
+                <div class="comp-hd" id="compHd">参考元件值</div>
+                <div class="chips" id="components"></div>
+              </div>
+            </section>
+
+            <section class="card metric-card">
+              <div class="card-hd"><h3>关键指标</h3></div>
+              <dl class="mgrid" id="metrics"></dl>
+            </section>
+          </div>
+
+          <section class="card info-card">
+            <div class="card-hd"><h3>原理与传递函数</h3></div>
+            <div class="info-body">
+              <div>
+                <div class="formula" id="formula"></div>
+                <ul class="plist" id="plist"></ul>
+                <div class="impl" id="impl"></div>
+              </div>
+              <div class="pz">
+                <div class="pz-hd">零极点分布（s 平面）</div>
+                <div id="pzBox"></div>
+                <div class="pz-note" id="pzNote"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card coef-card">
+            <div class="card-hd">
+              <h3>系数与导出</h3>
+              <span class="live" id="coefMode">模拟域 s</span>
+            </div>
+            <div class="code-tabs" id="codeTabs">
+              <button data-k="ba" class="on">b / a 系数</button>
+              <button data-k="sos">二阶节 SOS</button>
+              <button data-k="code">MATLAB / Python</button>
+            </div>
+            <pre class="coef" id="coefBox"></pre>
+            <div class="tools">
+              <button class="tool" id="copyBtn">复制</button>
+              <button class="tool" id="pngBtn">导出 PNG</button>
+              <button class="tool" id="linkBtn">复制分享链接</button>
+            </div>
+          </section>
+        </div>
+        <footer class="foot">
+          曲线由零极点传递函数逐点计算；数字域为模拟原型经双线性变换映射（未做预畸变）。
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      // Host bridge: trusted local document; accept messages only from its own parent and origin.
+      function chartColor(hex) {
+        if (document.documentElement.dataset.theme !== 'dark') return hex
+        const map = {
+          '#fff': '#20212d',
+          '#ffffff': '#20212d',
+          '#fcfdff': '#242632',
+          '#edf1f7': '#353747',
+          '#e8edf5': '#353747',
+          '#eef2f8': '#353747',
+          '#111827': '#ebecf5',
+          '#0f172a': '#ebecf5',
+          '#334155': '#bec1d5',
+          '#475569': '#bec1d5',
+          '#64748b': '#a1a5bd',
+          '#94a3b8': '#a1a5bd',
+        }
+        return map[hex.toLowerCase()] || hex
+      }
+      function applyHostTheme(theme) {
+        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light'
+        if (typeof scheduleDraw === 'function') scheduleDraw()
+      }
+      window.addEventListener('message', (event) => {
+        if (
+          event.origin === location.origin &&
+          event.source === parent &&
+          event.data?.type === 'powerlab:theme'
+        )
+          applyHostTheme(event.data.theme)
+      })
+
+      /* =========================================================
+   0. 工具
+   ========================================================= */
+      const $ = (id) => document.getElementById(id)
+      const CX = {
+        add: (a, b) => ({ re: a.re + b.re, im: a.im + b.im }),
+        sub: (a, b) => ({ re: a.re - b.re, im: a.im - b.im }),
+        mul: (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }),
+        div: (a, b) => {
+          const d = b.re * b.re + b.im * b.im
+          return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d }
+        },
+        abs: (a) => Math.hypot(a.re, a.im),
+        scale: (a, k) => ({ re: a.re * k, im: a.im * k }),
+        sqrt: (a) => {
+          const r = Math.hypot(a.re, a.im)
+          const re = Math.sqrt(Math.max(0, (r + a.re) / 2))
+          const im = Math.sign(a.im || 1) * Math.sqrt(Math.max(0, (r - a.re) / 2))
+          return { re, im }
+        },
+      }
+      const R = (re, im = 0) => ({ re, im })
+
+      function polyRoots(coef) {
+        const n = coef.length - 1
+        if (n <= 0) return []
+        const a = coef.map((c) => c / coef[0])
+        let roots = []
+        for (let k = 0; k < n; k++) {
+          const ang = (2 * Math.PI * k) / n + 0.35
+          roots.push(R(1.25 * Math.cos(ang), 1.25 * Math.sin(ang)))
+        }
+        for (let it = 0; it < 400; it++) {
+          let maxd = 0
+          for (let i = 0; i < n; i++) {
+            let p = R(a[0], 0)
+            for (let j = 1; j <= n; j++) p = CX.add(CX.mul(p, roots[i]), R(a[j], 0))
+            let d = R(1, 0)
+            for (let j = 0; j < n; j++) if (j !== i) d = CX.mul(d, CX.sub(roots[i], roots[j]))
+            if (CX.abs(d) < 1e-300) continue
+            const del = CX.div(p, d)
+            roots[i] = CX.sub(roots[i], del)
+            maxd = Math.max(maxd, CX.abs(del))
+          }
+          if (maxd < 1e-15) break
+        }
+        return roots
+      }
+
+      function fmtNum(v) {
+        if (!isFinite(v)) return '—'
+        const a = Math.abs(v)
+        if (a === 0) return '0'
+        if (a >= 1e5 || a < 1e-4) return v.toExponential(3)
+        if (a >= 1000) return String(Math.round(v))
+        return String(parseFloat(v.toPrecision(4)))
+      }
+      const PRE = [
+        [1e9, 'G'],
+        [1e6, 'M'],
+        [1e3, 'k'],
+        [1, ''],
+        [1e-3, 'm'],
+        [1e-6, 'µ'],
+        [1e-9, 'n'],
+        [1e-12, 'p'],
+      ]
+      function eng(v) {
+        if (v === 0) return '0'
+        const a = Math.abs(v)
+        let idx = PRE.findIndex(([s]) => a >= s * 0.9999)
+        if (idx < 0) return v.toExponential(1)
+        let t = fmtNum(v / PRE[idx][0])
+        if (Math.abs(parseFloat(t)) >= 1000 && idx > 0) {
+          idx -= 1
+          t = fmtNum(v / PRE[idx][0])
+        }
+        return t + PRE[idx][1]
+      }
+      function withUnit(v, u) {
+        const s = eng(v)
+        const m = s.match(/^(-?[\d.]+)([GMkµnp]?)$/)
+        if (!m) return s + ' ' + u
+        return m[1] + (m[2] ? ' ' + m[2] : ' ') + u
+      }
+      const fmtHz = (f) => withUnit(f, 'Hz')
+      const fmtR = (r) => withUnit(r, 'Ω')
+      function fmtAxisDecade(d) {
+        const f = Math.pow(10, d)
+        if (f >= 1e6) return f / 1e6 + 'M'
+        if (f >= 1e3) return f / 1e3 + 'k'
+        if (f >= 1) return String(Math.round(f * 1000) / 1000)
+        return f.toFixed(1)
+      }
+      function timeScale(v) {
+        const a = Math.abs(v)
+        if (a >= 1) return { k: 1, u: 's' }
+        if (a >= 1e-3) return { k: 1e3, u: 'ms' }
+        if (a >= 1e-6) return { k: 1e6, u: 'µs' }
+        return { k: 1e9, u: 'ns' }
+      }
+      function hexA(hex, a) {
+        const h = hex.replace('#', '')
+        const n = parseInt(
+          h.length === 3
+            ? h
+                .split('')
+                .map((c) => c + c)
+                .join('')
+            : h,
+          16,
+        )
+        return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+      }
+      const frac = (a, b) =>
+        `<span class="frac"><span class="fn">${a}</span><span class="fd">${b}</span></span>`
+
+      /* =========================================================
+   1. 设计引擎
+   ========================================================= */
+      function protoLP(family, N, o) {
+        const poles = [],
+          zeros = []
+        const Ap = o.Ap,
+          As = o.As,
+          Q = o.Q
+        if (family === 'butter') {
+          for (let k = 0; k < N; k++) {
+            const th = (Math.PI * (2 * k + N + 1)) / (2 * N)
+            poles.push(R(Math.cos(th), Math.sin(th)))
+          }
+        } else if (family === 'cheb1') {
+          const eps = Math.sqrt(Math.pow(10, Ap / 10) - 1)
+          const a = Math.asinh(1 / eps) / N
+          for (let k = 0; k < N; k++) {
+            const th = (Math.PI * (2 * k + 1)) / (2 * N)
+            poles.push(R(-Math.sinh(a) * Math.sin(th), Math.cosh(a) * Math.cos(th)))
+          }
+        } else if (family === 'cheb2') {
+          const eps = Math.sqrt(Math.pow(10, As / 10) - 1)
+          const a = Math.asinh(eps) / N
+          for (let k = 0; k < N; k++) {
+            const th = (Math.PI * (2 * k + 1)) / (2 * N)
+            const p0 = R(-Math.sinh(a) * Math.sin(th), Math.cosh(a) * Math.cos(th))
+            const d = p0.re * p0.re + p0.im * p0.im
+            poles.push(R(p0.re / d, -p0.im / d))
+            const c = Math.cos(th)
+            if (Math.abs(c) > 1e-9) zeros.push(R(0, 1 / c))
+          }
+        } else if (family === 'bessel') {
+          const coef = []
+          for (let k = N; k >= 0; k--) {
+            let num = 1
+            for (let i = 1; i <= 2 * N - k; i++) num *= i
+            let den = Math.pow(2, N - k)
+            for (let i = 1; i <= k; i++) den *= i
+            for (let i = 1; i <= N - k; i++) den *= i
+            coef.push(num / den)
+          }
+          const rt = polyRoots(coef)
+          const k0 = Math.abs(coef[coef.length - 1])
+          const mag = (w) => {
+            let d = 1
+            for (const p of rt) d *= Math.hypot(-p.re, w - p.im)
+            return k0 / d
+          }
+          let lo = 0.01,
+            hi = 30
+          for (let i = 0; i < 100; i++) {
+            const mid = (lo + hi) / 2
+            if (mag(mid) > Math.SQRT1_2) lo = mid
+            else hi = mid
+          }
+          const w3 = (lo + hi) / 2
+          for (const p of rt) poles.push(R(p.re / w3, p.im / w3))
+        } else {
+          const q = Math.max(Q, 0.05)
+          if (q > 0.5) {
+            const im = Math.sqrt(1 - 1 / (4 * q * q))
+            poles.push(R(-1 / (2 * q), im), R(-1 / (2 * q), -im))
+          } else {
+            const d = Math.sqrt(Math.max(0, 1 - 4 * q * q))
+            poles.push(R(-(1 + d) / (2 * q), 0), R(-(1 - d) / (2 * q), 0))
+          }
+        }
+        let k = 1
+        for (const p of poles) k *= CX.abs(p)
+        for (const z of zeros) k /= Math.max(CX.abs(z), 1e-12)
+        return { poles, zeros, k }
+      }
+
+      function freqTransform(zpk, type, f0, Q, depth) {
+        const w0 = 2 * Math.PI * f0
+        let poles = [],
+          zeros = []
+        const nInf0 = zpk.poles.length - zpk.zeros.length
+        if (type === 'lp') {
+          poles = zpk.poles.map((p) => CX.scale(p, w0))
+          zeros = zpk.zeros.map((z) => CX.scale(z, w0))
+        } else if (type === 'hp') {
+          poles = zpk.poles.map((p) => CX.div(R(w0, 0), p))
+          zeros = zpk.zeros.map((z) => CX.div(R(w0, 0), z))
+          for (let i = 0; i < nInf0; i++) zeros.push(R(0, 0))
+        } else {
+          const B = w0 / Math.max(Q, 0.02)
+          if (type === 'bp') {
+            for (const p of zpk.poles) {
+              const b = CX.scale(p, B)
+              const disc = CX.sqrt(CX.sub(CX.mul(b, b), R(4 * w0 * w0, 0)))
+              poles.push(CX.scale(CX.add(b, disc), 0.5), CX.scale(CX.sub(b, disc), 0.5))
+            }
+            for (const z of zpk.zeros) {
+              const b = CX.scale(z, B)
+              const disc = CX.sqrt(CX.sub(CX.mul(b, b), R(4 * w0 * w0, 0)))
+              zeros.push(CX.scale(CX.add(b, disc), 0.5), CX.scale(CX.sub(b, disc), 0.5))
+            }
+            for (let i = 0; i < nInf0; i++) zeros.push(R(0, 0))
+          } else {
+            for (const p of zpk.poles) {
+              const lin = CX.div(R(B, 0), p)
+              const quad = CX.div(R(B * B, 0), CX.mul(p, p))
+              const disc = CX.sqrt(CX.sub(quad, R(4 * w0 * w0, 0)))
+              poles.push(CX.scale(CX.add(lin, disc), 0.5), CX.scale(CX.sub(lin, disc), 0.5))
+            }
+            for (const z of zpk.zeros) {
+              const lin = CX.div(R(B, 0), z)
+              const quad = CX.div(R(B * B, 0), CX.mul(z, z))
+              const disc = CX.sqrt(CX.sub(quad, R(4 * w0 * w0, 0)))
+              zeros.push(CX.scale(CX.add(lin, disc), 0.5), CX.scale(CX.sub(lin, disc), 0.5))
+            }
+            for (let i = 0; i < nInf0; i++) zeros.push(R(0, w0), R(0, -w0))
+          }
+        }
+        if (type === 'notch') {
+          const delta = Math.pow(10, -depth / 20)
+          const zeta = delta / (2 * Math.max(Q, 0.05))
+          zeros = zeros.map((z) => {
+            if (Math.abs(z.re) < 1e-9 && Math.abs(Math.abs(z.im) - w0) / w0 < 1e-6) {
+              const sg = Math.sign(z.im) || 1
+              return R(-w0 * zeta, sg * w0 * Math.sqrt(Math.max(0, 1 - zeta * zeta)))
+            }
+            return z
+          })
+        }
+        return { poles, zeros, k: zpk.k }
+      }
+
+      function zpkEval(zpk, s) {
+        let num = R(zpk.k, 0),
+          den = R(1, 0)
+        for (const z of zpk.zeros) num = CX.mul(num, CX.sub(s, z))
+        for (const p of zpk.poles) den = CX.mul(den, CX.sub(s, p))
+        return CX.div(num, den)
+      }
+      const zpkMag = (zpk, f) => CX.abs(zpkEval(zpk, R(0, 2 * Math.PI * f)))
+
+      function normalizeZPK(zpk, fmin, fmax, f0) {
+        /* 扫描区间向两侧各扩展 4 个十倍频，确保覆盖直流/高频渐近段，
+     否则极点很低时（如高阶切比雪夫 II）会把通带最大值取在 −3 dB 点上 */
+        let mx = 0
+        const N = 1200
+        const lo = Math.max(1e-12, fmin / 1e4)
+        const hi = fmax * 1e4
+        for (let i = 0; i <= N; i++) {
+          const f = Math.pow(10, Math.log10(lo) + ((Math.log10(hi) - Math.log10(lo)) * i) / N)
+          mx = Math.max(mx, zpkMag(zpk, f))
+        }
+        if (f0) mx = Math.max(mx, zpkMag(zpk, f0 * 0.999), zpkMag(zpk, f0), zpkMag(zpk, f0 * 1.001))
+        if (mx <= 0) mx = 1
+        return { poles: zpk.poles, zeros: zpk.zeros, k: zpk.k / mx }
+      }
+      function designFilter(o) {
+        const isNotch = o.type === 'notch'
+        const fam = isNotch ? 'butter' : o.family
+        const N = isNotch ? 1 : o.N
+        const proto = protoLP(fam, N, { Ap: o.Ap, As: o.As, Q: o.Q })
+        const z = freqTransform(proto, o.type, o.f0, o.Q, o.depth)
+        const out = normalizeZPK(z, o.fmin, o.fmax, o.f0)
+        if (isNotch) out.notch = { f0: o.f0, Q: o.Q, depth: o.depth }
+        return out
+      }
+      /* 数字域陷波：直接用 RBJ 闭式（与 MATLAB iirnotch 同源），
+   不走"模拟原型＋双线性"——后者在低 Q 时 a1 的分子是 (1−k²) 而非 cos ω₀，
+   与参考实现差 4e-4 量级，且零点频率会翘到 99.87 Hz */
+      function notchDigital(o, fs) {
+        const w0 = (2 * Math.PI * o.f0) / fs
+        const Q = Math.max(o.Q, 0.02)
+        const alpha = Math.sin(w0) / (2 * Q)
+        const c = Math.cos(w0),
+          s = Math.sin(w0)
+        const g = 1 / (1 + alpha)
+        const a1 = -2 * c * g,
+          a2 = (1 - alpha) * g
+        /* 深度拉满 = 理想零点（单位圆上），与 fdatool 一致；否则按 dB 收入圆内 */
+        const r = o.depth >= 79.5 ? 1 : 1 - Math.pow(10, -o.depth / 20)
+        const zeros = [R(r * c, r * s), R(r * c, -r * s)]
+        const disc = a1 * a1 - 4 * a2
+        let poles
+        if (disc < 0) {
+          const rr = Math.sqrt(a2)
+          const th = Math.acos(Math.max(-1, Math.min(1, -a1 / (2 * rr))))
+          poles = [
+            R(rr * Math.cos(th), rr * Math.sin(th)),
+            R(rr * Math.cos(th), -rr * Math.sin(th)),
+          ]
+        } else {
+          poles = [R((-a1 + Math.sqrt(disc)) / 2, 0), R((-a1 - Math.sqrt(disc)) / 2, 0)]
+        }
+        let num = R(1, 0),
+          den = R(1, 0)
+        for (const z of zeros) num = CX.mul(num, CX.sub(R(1, 0), z))
+        for (const p of poles) den = CX.mul(den, CX.sub(R(1, 0), p))
+        const dc = CX.div(num, den)
+        return { poles, zeros, k: 1 / dc.re }
+      }
+      function toDigital(zpk, fs) {
+        if (zpk.notch) return notchDigital(zpk.notch, fs)
+        const K = 2 * fs
+        const pz = (z) => CX.div(CX.add(R(K, 0), z), CX.sub(R(K, 0), z))
+        let zeros = zpk.zeros.map(pz)
+        const poles = zpk.poles.map(pz)
+        const nInf = zpk.poles.length - zpk.zeros.length
+        for (let i = 0; i < nInf; i++) zeros.push(R(-1, 0))
+        let num = 1,
+          den = 1
+        for (const z of zpk.zeros) num *= CX.abs(CX.sub(R(K, 0), z))
+        for (const p of zpk.poles) den *= CX.abs(CX.sub(R(K, 0), p))
+        return { poles, zeros, k: (zpk.k * num) / den }
+      }
+      function zEval(zpk, w, fs) {
+        const th = w / fs
+        const z = R(Math.cos(th), Math.sin(th))
+        let num = R(zpk.k, 0),
+          den = R(1, 0)
+        for (const zz of zpk.zeros) num = CX.mul(num, CX.sub(z, zz))
+        for (const p of zpk.poles) den = CX.mul(den, CX.sub(z, p))
+        return CX.div(num, den)
+      }
+      function specCheck(magDb, type, spec) {
+        const { fp, fs, Ap, As } = spec
+        let passMin = 1e9,
+          stopMax = -1e9
+        const N = 500
+        if (type === 'lp') {
+          for (let i = 0; i <= N; i++)
+            passMin = Math.min(passMin, magDb(fp * Math.pow(10, -4 + (4 * i) / N)))
+          for (let i = 0; i <= N; i++)
+            stopMax = Math.max(stopMax, magDb(fs * Math.pow(10, (2 * i) / N)))
+        } else {
+          for (let i = 0; i <= N; i++)
+            passMin = Math.min(passMin, magDb(fp * Math.pow(10, (4 * i) / N)))
+          for (let i = 0; i <= N; i++)
+            stopMax = Math.max(stopMax, magDb(fs * Math.pow(10, -3 + (3 * i) / N)))
+        }
+        return { passMin, stopMax, okPass: passMin >= -Ap - 1e-6, okStop: stopMax <= -As + 1e-6 }
+      }
+      function cutoffForSpec(family, N, spec) {
+        if (family === 'butter')
+          return spec.fp / Math.pow(Math.pow(10, spec.Ap / 10) - 1, 1 / (2 * N))
+        if (family === 'cheb2') return spec.fs
+        if (family === 'bessel') {
+          const proto = protoLP('bessel', N, {})
+          const target = Math.pow(10, -spec.Ap / 20)
+          const magAt = (fc) => {
+            const z = normalizeZPK(
+              { poles: proto.poles.map((p) => CX.scale(p, 2 * Math.PI * fc)), zeros: [], k: 1 },
+              fc / 100,
+              fc * 100,
+              fc,
+            )
+            return zpkMag(z, spec.fp)
+          }
+          let lo = spec.fp * 0.05,
+            hi = spec.fp * 3
+          for (let i = 0; i < 50; i++) {
+            const mid = (lo + hi) / 2
+            if (magAt(mid) < target) lo = mid
+            else hi = mid
+          }
+          return (lo + hi) / 2
+        }
+        return spec.fp
+      }
+      function minOrderOf(family, type, spec, Q) {
+        for (let N = 1; N <= 12; N++) {
+          const fc = cutoffForSpec(family, N, spec)
+          const proto = protoLP(family, N, { Ap: spec.Ap, As: spec.As, Q })
+          const zpk = freqTransform(proto, type, fc, Q, 40)
+          const norm = normalizeZPK(zpk, fc / 100, fc * 100, fc)
+          const res = specCheck(
+            (f) => 20 * Math.log10(Math.max(zpkMag(norm, f), 1e-12)),
+            type,
+            spec,
+          )
+          if (res.okPass && res.okStop) return { N, fc }
+        }
+        return null
+      }
+
+      /* =========================================================
+   2. 目录
+   ========================================================= */
+      const TYPES = {
+        lp: {
+          name: '低通',
+          full: '低通滤波器',
+          accent: '#2563eb',
+          fsym: 'f<sub>c</sub>',
+          flabel: '截止频率',
+          flabelShort: 'fc',
+          desc: '低频通过、高频衰减。',
+        },
+        hp: {
+          name: '高通',
+          full: '高通滤波器',
+          accent: '#0d9488',
+          fsym: 'f<sub>c</sub>',
+          flabel: '截止频率',
+          flabelShort: 'fc',
+          desc: '隔直通交，高频通过。',
+        },
+        bp: {
+          name: '带通',
+          full: '带通滤波器',
+          accent: '#7c3aed',
+          fsym: 'f<sub>0</sub>',
+          flabel: '中心频率',
+          flabelShort: 'f0',
+          desc: '只放行中心频率附近的成分。',
+        },
+        bs: {
+          name: '带阻',
+          full: '带阻滤波器',
+          accent: '#ea580c',
+          fsym: 'f<sub>0</sub>',
+          flabel: '中心频率',
+          flabelShort: 'f0',
+          desc: '抑制中心频率附近的一段频带。',
+        },
+        notch: {
+          name: '陷波',
+          full: '陷波滤波器',
+          accent: '#db2777',
+          fsym: 'f<sub>0</sub>',
+          flabel: '陷波频率',
+          flabelShort: 'f0',
+          desc: '只针对单一频率做深度抑制。',
+        },
+      }
+      const FAMILIES = [
+        { k: 'butter', n: '巴特沃斯', d: '最大平坦' },
+        { k: 'cheb1', n: '切比雪夫 I', d: '通带等波纹' },
+        { k: 'cheb2', n: '切比雪夫 II', d: '阻带等波纹' },
+        { k: 'bessel', n: '贝塞尔', d: '群时延最平' },
+        { k: 'custom', n: '自定义 Q', d: '二阶自由极点' },
+      ]
+      /* 陷波器不选逼近族：内核固定用「一阶原型 + 带阻变换」，一阶原型的极点就是 s = −1，
+   变换后得到 s²+(ω₀/Q)s+ω₀²，与 MATLAB 的 iirnotch 完全同构。
+   名字叫「巴特沃斯」只是因为一阶巴特沃斯的极点恰好是 −1，谈不上族群特性。 */
+      const famName = () =>
+        state.type === 'notch'
+          ? '单陷波'
+          : (FAMILIES.find((f) => f.k === state.family) || FAMILIES[0]).n
+      const PRESETS = [
+        {
+          id: 'lp1',
+          group: '低通',
+          label: '一阶低通',
+          sub: 'RC · N=1',
+          st: { type: 'lp', family: 'butter', N: 1 },
+        },
+        {
+          id: 'lp2',
+          group: '低通',
+          label: '二阶低通',
+          sub: 'N=2',
+          st: { type: 'lp', family: 'butter', N: 2 },
+        },
+        {
+          id: 'hp1',
+          group: '高通',
+          label: '一阶高通',
+          sub: 'RC · N=1',
+          st: { type: 'hp', family: 'butter', N: 1 },
+        },
+        {
+          id: 'hp2',
+          group: '高通',
+          label: '二阶高通',
+          sub: 'N=2',
+          st: { type: 'hp', family: 'butter', N: 2 },
+        },
+        {
+          id: 'bp',
+          group: '带通',
+          label: '带通',
+          sub: 'RLC · 二阶',
+          st: { type: 'bp', family: 'butter', N: 1, Q: 3 },
+        },
+        {
+          id: 'bs',
+          group: '带阻',
+          label: '带阻',
+          sub: 'RLC · 二阶',
+          st: { type: 'bs', family: 'butter', N: 1, Q: 3 },
+        },
+        {
+          id: 'nt',
+          group: '陷波',
+          label: '陷波器',
+          sub: '双 T · 二阶',
+          st: { type: 'notch', family: 'butter', Q: 10, depth: 40 },
+        },
+      ]
+      const GROUPS = [
+        { name: '低通 Low-pass', ids: ['lp1', 'lp2'] },
+        { name: '高通 High-pass', ids: ['hp1', 'hp2'] },
+        { name: '带通 Band-pass', ids: ['bp'] },
+        { name: '带阻 Band-stop', ids: ['bs'] },
+        { name: '陷波 Notch', ids: ['nt'] },
+      ]
+
+      /* =========================================================
+   3. 状态
+   ========================================================= */
+      const state = {
+        preset: 'lp1',
+        type: 'lp',
+        family: 'butter',
+        N: 1,
+        f0: 1000,
+        Q: 3,
+        depth: 40,
+        BW: 200,
+        Ap: 0.5,
+        As: 40,
+        fp: 1000,
+        fs: 2000,
+        digital: false,
+        fsamp: 48000,
+        view: 'bode',
+        span: 4,
+        compare: false,
+        cmpSet: new Set(['lp2', 'hp1']),
+        codeTab: 'ba',
+      }
+      function clampState() {
+        if (state.type === 'notch') {
+          state.N = 1
+          state.family = 'butter'
+          state.BW = qToBw(state.Q)
+        }
+        if (state.family === 'custom') state.N = 2
+        if (state.type === 'lp' || state.type === 'hp') {
+          if (state.fs <= state.fp * 1.02) state.fs = state.fp * 1.5
+        }
+      }
+
+      /* =========================================================
+   4. 侧栏
+   ========================================================= */
+      function iconPath(p) {
+        const st = Object.assign({}, p.st)
+        const z = designFilter({
+          type: st.type,
+          family: st.family || 'butter',
+          N: st.N || 1,
+          f0: 1000,
+          Q: st.Q || 3,
+          depth: st.depth || 40,
+          Ap: 0.5,
+          As: 40,
+          fmin: 10,
+          fmax: 100000,
+        })
+        let d = ''
+        const W = 44,
+          H = 22,
+          N = 64
+        for (let i = 0; i <= N; i++) {
+          const f = Math.pow(10, 1 + (4 * i) / N)
+          const db = 20 * Math.log10(Math.max(zpkMag(z, f), 1e-6))
+          const v = Math.max(0, Math.min(1, (Math.max(-40, Math.min(6, db)) + 40) / 46))
+          d += (i ? 'L' : 'M') + ((i / N) * W).toFixed(1) + ',' + (H - 2 - v * (H - 4)).toFixed(1)
+        }
+        return d
+      }
+      function buildRail() {
+        $('rail').innerHTML = GROUPS.map(
+          (g) => `
+    <div class="grp"><div class="grp-label">${g.name}</div>
+    ${g.ids
+      .map((id) => {
+        const p = PRESETS.find((x) => x.id === id)
+        const c = TYPES[p.st.type].accent
+        return `<button class="rail-item" data-id="${id}" style="--c:${c};--tint:${hexA(c, 0.075)}">
+        <span class="ri-ic"><svg width="44" height="22" viewBox="0 0 44 22">
+          <line x1="0" y1="11" x2="44" y2="11" stroke="#eef2f8"/>
+          <path d="${iconPath(p)}" fill="none" stroke="${c}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+        </svg></span>
+        <span class="ri-t"><span class="ri-b">${p.label}</span><span class="ri-s">${p.sub}</span></span>
+      </button>`
+      })
+      .join('')}</div>`,
+        ).join('')
+        $('rail')
+          .querySelectorAll('.rail-item')
+          .forEach((b) => b.addEventListener('click', () => applyPreset(b.dataset.id)))
+      }
+      function syncRail() {
+        document.querySelectorAll('.rail-item').forEach((b) => {
+          const on = b.dataset.id === state.preset
+          b.classList.toggle('on', on)
+          b.setAttribute('aria-pressed', String(on))
+        })
+      }
+      function applyPreset(id) {
+        const p = PRESETS.find((x) => x.id === id)
+        Object.assign(state, p.st)
+        state.preset = id
+        clampState()
+        syncRail()
+        buildFamilies()
+        buildParams()
+        refresh()
+      }
+
+      /* =========================================================
+   5. 参数面板
+   ========================================================= */
+      /* 带宽 ⇄ Q：数字域按 MATLAB iirnotch 的 β 公式（参考衰减取 1 dB，对应 fdatool 的 Apass=1），
+   模拟域用连续域定义 BW = f₀/Q。两者互逆，改一个另一个跟着走。 */
+      const NOTCH_AB = 1
+      function notchK() {
+        const gb = Math.pow(10, -NOTCH_AB / 20)
+        return Math.sqrt(1 - gb * gb) / gb
+      }
+      function bwToQ(bw) {
+        if (!state.digital) return Math.max(0.02, state.f0 / bw)
+        const w0 = (2 * Math.PI * state.f0) / state.fsamp
+        const beta = notchK() * Math.tan((Math.PI * bw) / state.fsamp)
+        return Math.max(0.02, Math.sin(w0) / (2 * Math.max(beta, 1e-9)))
+      }
+      function qToBw(Q) {
+        if (!state.digital) return state.f0 / Math.max(Q, 1e-6)
+        const w0 = (2 * Math.PI * state.f0) / state.fsamp
+        const beta = Math.sin(w0) / (2 * Math.max(Q, 1e-6))
+        return (Math.atan(beta / notchK()) * state.fsamp) / Math.PI
+      }
+      function setParamVal(k, v) {
+        if (k === 'BW') {
+          state.Q = bwToQ(v)
+          return
+        }
+        state[k] = v
+      }
+      function paramDefs() {
+        const t = state.type,
+          list = []
+        if (t === 'notch') {
+          const arr = [
+            { k: 'f0', label: '陷波频率', sym: 'f₀', unit: 'Hz', min: 5, max: 2e5, log: true },
+            { k: 'BW', label: '带宽', sym: 'BW', unit: 'Hz', min: 1, max: 2e4, log: true, dec: 0 },
+            { k: 'Q', label: '品质因数', sym: 'Q', unit: '', min: 0.1, max: 60, log: true, dec: 7 },
+            { k: 'depth', label: '陷波深度', sym: 'D', unit: 'dB', min: 10, max: 80, dec: 0 },
+          ]
+          if (state.digital)
+            arr.push({
+              k: 'fsamp',
+              label: '采样率',
+              sym: 'f<sub>s</sub>',
+              unit: 'Hz',
+              min: 1000,
+              max: 192000,
+              log: true,
+            })
+          return arr
+        }
+        list.push({
+          k: 'f0',
+          label: TYPES[t].flabel,
+          sym: TYPES[t].flabelShort,
+          unit: 'Hz',
+          min: 5,
+          max: 2e5,
+          log: true,
+        })
+        if (t === 'bp' || t === 'bs')
+          list.push({
+            k: 'Q',
+            label: '品质因数',
+            sym: 'Q',
+            unit: '',
+            min: 0.2,
+            max: 40,
+            log: true,
+            dec: 2,
+          })
+        if (state.family === 'custom')
+          list.push({
+            k: 'Q',
+            label: '品质因数',
+            sym: 'Q',
+            unit: '',
+            min: 0.05,
+            max: 30,
+            log: true,
+            dec: 3,
+          })
+        const wantAp =
+          state.family === 'cheb1' || ((t === 'lp' || t === 'hp') && state.family !== 'cheb2')
+        const wantAs =
+          state.family === 'cheb2' || ((t === 'lp' || t === 'hp') && state.family !== 'cheb1')
+        if (wantAp)
+          list.push({
+            k: 'Ap',
+            label: state.family === 'cheb1' ? '通带波纹' : '通带纹波(规格)',
+            sym: 'Ap',
+            unit: 'dB',
+            min: 0.05,
+            max: 3,
+            dec: 2,
+          })
+        if (wantAs)
+          list.push({
+            k: 'As',
+            label: state.family === 'cheb2' ? '阻带衰减' : '阻带衰减(规格)',
+            sym: 'As',
+            unit: 'dB',
+            min: 20,
+            max: 80,
+            dec: 0,
+          })
+        if (state.digital)
+          list.push({
+            k: 'fsamp',
+            label: '采样率',
+            sym: 'f<sub>s</sub>',
+            unit: 'Hz',
+            min: 1000,
+            max: 192000,
+            log: true,
+          })
+        if (t === 'lp' || t === 'hp') {
+          list.push({
+            k: 'fp',
+            label: '通带边界',
+            sym: 'fp',
+            unit: 'Hz',
+            min: 5,
+            max: 2e5,
+            log: true,
+          })
+          list.push({
+            k: 'fs',
+            label: '阻带边界',
+            sym: 'fs',
+            unit: 'Hz',
+            min: 5,
+            max: 2e5,
+            log: true,
+          })
+        }
+        return list
+      }
+      function posOf(pd, v) {
+        if (pd.log)
+          return Math.max(
+            0,
+            Math.min(1, (Math.log(v) - Math.log(pd.min)) / (Math.log(pd.max) - Math.log(pd.min))),
+          )
+        return Math.max(0, Math.min(1, (v - pd.min) / (pd.max - pd.min)))
+      }
+      function valOf(pd, t) {
+        let v = pd.log
+          ? Math.exp(Math.log(pd.min) + t * (Math.log(pd.max) - Math.log(pd.min)))
+          : pd.min + t * (pd.max - pd.min)
+        if (pd.dec !== undefined) {
+          const m = Math.pow(10, pd.dec)
+          v = Math.round(v * m) / m
+        } else if (v >= 100) v = Math.round(v)
+        else if (v >= 10) v = Math.round(v * 10) / 10
+        else v = Math.round(v * 100) / 100
+        return Math.max(pd.min, Math.min(pd.max, v))
+      }
+      const dispVal = (pd, v) =>
+        pd.k === 'Q'
+          ? qDisp(v)
+          : pd.dec !== undefined
+            ? v.toFixed(pd.dec)
+            : v >= 1000
+              ? String(Math.round(v))
+              : String(parseFloat(v.toPrecision(3)))
+      /* Q 跨两个数量级：小于 1 时保留 3 位，否则 2 位，避免 0.224 被显示成 0.22 */
+      const qDisp = (q) => (q < 1 ? String(parseFloat(q.toPrecision(7))) : q.toFixed(2))
+
+      function renderParam(pd) {
+        return `<div class="param" data-k="${pd.k}" style="--c:${TYPES[state.type].accent}">
+    <div class="param-top"><label for="param-${pd.k}">${pd.label}<i>${pd.sym}</i></label>
+      <span class="vinput"><input id="param-${pd.k}" aria-label="${pd.label}" type="number" data-num="${pd.k}"><span>${pd.unit}</span></span></div>
+    <input aria-label="${pd.label}滑块" type="range" min="0" max="1000" step="1" data-rng="${pd.k}" style="--c:${TYPES[state.type].accent}">
+  </div>`
+      }
+      function buildParams() {
+        const defs = paramDefs()
+        const specKeys = ['fp', 'fs']
+        const main = defs.filter((d) => !specKeys.includes(d.k))
+        const spec = defs.filter((d) => specKeys.includes(d.k))
+        const showN = state.type !== 'notch' && state.family !== 'custom'
+
+        $('paramBody').innerHTML =
+          (showN
+            ? `<div class="param" data-k="N" style="--c:${TYPES[state.type].accent}">
+        <div class="param-top"><label>阶数<i>N</i></label>
+          <span class="vinput"><input aria-label="滤波器阶数" type="number" data-num="N" step="1" min="1" max="8"><span>阶</span></span></div>
+        <input aria-label="滤波器阶数滑块" type="range" min="1" max="8" step="1" data-rng="N" style="--c:${TYPES[state.type].accent}">
+      </div>`
+            : '') + main.map(renderParam).join('')
+
+        const showSpec = (state.type === 'lp' || state.type === 'hp') && !state.digital
+        $('specBlock').innerHTML = showSpec
+          ? `
+    <div class="sec">规格模板</div>
+    ${spec.map(renderParam).join('')}
+    <button class="btn" id="designBtn">按规格设计（最小阶数）</button>
+    <div class="verdict" id="verdict"></div>
+    <div class="hintline">绿色为通带允许窗、红色为阻带禁区；曲线越出边界即不达标。</div>`
+          : ''
+
+        bindParamEvents()
+        syncParams()
+      }
+      function bindParamEvents() {
+        const nRng = document.querySelector('[data-rng="N"]')
+        const nNum = document.querySelector('[data-num="N"]')
+        if (nRng) {
+          nRng.addEventListener('input', () => {
+            state.N = +nRng.value
+            if (nNum) nNum.value = state.N
+            refresh()
+          })
+          if (nNum)
+            nNum.addEventListener('input', () => {
+              let v = Math.round(parseFloat(nNum.value))
+              if (!isFinite(v)) return
+              state.N = Math.max(1, Math.min(8, v))
+              nRng.value = state.N
+              refresh()
+            })
+        }
+        const extra = [
+          { k: 'Ap', min: 0.05, max: 3, dec: 2, log: false },
+          { k: 'As', min: 20, max: 80, dec: 0, log: false },
+        ]
+        const all = paramDefs().concat(extra.filter((e) => !paramDefs().some((d) => d.k === e.k)))
+        all.forEach((pd) => {
+          if (pd.k === 'N') return
+          const rng = document.querySelector(`[data-rng="${pd.k}"]`)
+          const num = document.querySelector(`[data-num="${pd.k}"]`)
+          if (!rng) return
+          rng.addEventListener('input', () => {
+            const v = valOf(pd, +rng.value / 1000)
+            setParamVal(pd.k, v)
+            if (num) num.value = dispVal(pd, pd.k === 'BW' ? state.BW : v)
+            rng.style.setProperty('--p', (+rng.value / 10).toFixed(1) + '%')
+            clampState()
+            refresh()
+          })
+          if (num)
+            num.addEventListener('input', () => {
+              let v = parseFloat(num.value)
+              if (!isFinite(v)) return
+              v = Math.max(pd.min, Math.min(pd.max, v))
+              setParamVal(pd.k, v)
+              const shown = pd.k === 'BW' ? state.BW : state[pd.k]
+              rng.value = Math.round(posOf(pd, shown) * 1000)
+              rng.style.setProperty('--p', (rng.value / 10).toFixed(1) + '%')
+              clampState()
+              refresh()
+            })
+          if (num)
+            num.addEventListener('blur', () => {
+              num.value = dispVal(pd, state[pd.k])
+            })
+        })
+        const btn = $('designBtn')
+        if (btn) btn.addEventListener('click', designToSpec)
+      }
+      function syncParams() {
+        const nRng = document.querySelector('[data-rng="N"]')
+        const nNum = document.querySelector('[data-num="N"]')
+        if (nRng) {
+          nRng.value = state.N
+          if (nNum && document.activeElement !== nNum) nNum.value = state.N
+        }
+        const extra = [
+          { k: 'Ap', min: 0.05, max: 3, dec: 2, log: false },
+          { k: 'As', min: 20, max: 80, dec: 0, log: false },
+        ]
+        paramDefs()
+          .concat(extra.filter((e) => !paramDefs().some((d) => d.k === e.k)))
+          .forEach((pd) => {
+            if (pd.k === 'N') return
+            const rng = document.querySelector(`[data-rng="${pd.k}"]`)
+            const num = document.querySelector(`[data-num="${pd.k}"]`)
+            if (!rng) return
+            const v = state[pd.k]
+            rng.value = Math.round(posOf(pd, v) * 1000)
+            rng.style.setProperty('--p', (rng.value / 10).toFixed(1) + '%')
+            if (num && document.activeElement !== num) num.value = dispVal(pd, v)
+          })
+      }
+      function buildFamilies() {
+        const g = $('famGrid')
+        if (state.type === 'notch') {
+          g.innerHTML = `<button class="fam on" style="grid-column:1/-1;cursor:default">
+      <b>单陷波（IIR）</b><i>一阶原型经带阻变换 · 与 MATLAB iirnotch 同构</i></button>`
+          return
+        }
+        g.innerHTML = FAMILIES.map((f) => {
+          const on = state.family === f.k
+          return `<button class="fam ${on ? 'on' : ''}" data-f="${f.k}"><b>${f.n}</b><i>${f.d}</i></button>`
+        }).join('')
+        g.querySelectorAll('.fam').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.family = b.dataset.f
+            if (state.family === 'custom') state.N = 2
+            /* 让设计频率落在该族的指标参考点上：切比雪夫 II 用阻带边界，其余用通带边界 */
+            if (state.type === 'lp' || state.type === 'hp') {
+              state.f0 = state.family === 'cheb2' ? state.fs : state.fp
+            }
+            clampState()
+            buildFamilies()
+            buildParams()
+            refresh()
+          })
+        })
+      }
+      function designToSpec() {
+        const spec = { fp: state.fp, fs: state.fs, Ap: state.Ap, As: state.As }
+        const r = minOrderOf(state.family, state.type, spec, state.Q)
+        if (!r) {
+          flashVerdict(
+            'bad',
+            '该逼近族在当前规格下无解（N ≤ 12）。可放宽阻带指标，或改用巴特沃斯 / 切比雪夫。',
+          )
+          return
+        }
+        state.N = r.N
+        state.f0 = Math.round(r.fc)
+        if (state.family === 'custom') state.family = 'butter'
+        buildFamilies()
+        buildParams()
+        refresh()
+        const vd = $('verdict')
+        if (vd) vd.className = vd.className.replace(' on', '') + ' on ok'
+      }
+
+      /* =========================================================
+   6. 数据
+   ========================================================= */
+      let D = null
+      function computeData() {
+        clampState()
+        const t = state.type
+        const lc = Math.log10(state.f0)
+        let x0 = Math.round(lc - state.span / 2),
+          x1 = Math.round(lc + state.span / 2)
+        x0 = Math.max(-1, x0)
+        x1 = Math.min(7, x1)
+        if (x1 - x0 < 2) x1 = x0 + 2
+        const fmin = Math.pow(10, x0)
+        let fmax = Math.pow(10, x1)
+        if (state.digital) {
+          fmax = state.fsamp / 2
+          if (fmax <= fmin * 2) fmax = fmin * 20
+        }
+
+        const zpk = designFilter({
+          type: t,
+          family: state.family,
+          N: state.N,
+          f0: state.f0,
+          Q: state.Q,
+          depth: state.depth,
+          Ap: state.Ap,
+          As: state.As,
+          fmin,
+          fmax,
+        })
+        const dzpk = state.digital ? toDigital(zpk, state.fsamp) : null
+        const Hp = state.digital
+          ? (f) => zEval(dzpk, 2 * Math.PI * f, state.fsamp)
+          : (f) => zpkEval(zpk, R(0, 2 * Math.PI * f))
+
+        const N = 900,
+          fsArr = []
+        for (let i = 0; i <= N; i++)
+          fsArr.push(
+            Math.pow(10, Math.log10(fmin) + ((Math.log10(fmax) - Math.log10(fmin)) * i) / N),
+          )
+        if (state.f0 > fmin && state.f0 < fmax)
+          for (let i = 0; i <= 360; i++) fsArr.push(state.f0 * (0.8 + (0.4 * i) / 360))
+        fsArr.sort((a, b) => a - b)
+
+        const pts = []
+        let prevPh = null
+        for (const f of fsArr) {
+          const h = Hp(f)
+          const mag = Math.max(CX.abs(h), 1e-14)
+          let ph = (Math.atan2(h.im, h.re) * 180) / Math.PI
+          if (prevPh !== null && t !== 'bs' && t !== 'notch') {
+            while (ph - prevPh > 180) ph -= 360
+            while (ph - prevPh < -180) ph += 360
+          }
+          prevPh = ph
+          pts.push({ f, mag, db: 20 * Math.log10(mag), ph })
+        }
+
+        const others = []
+        if (state.compare) {
+          state.cmpSet.forEach((id) => {
+            if (id === state.preset) return
+            const pre = PRESETS.find((x) => x.id === id)
+            const st = pre.st
+            const z = designFilter({
+              type: st.type,
+              family: st.family || 'butter',
+              N: st.N || 1,
+              f0: state.f0,
+              Q: st.Q || 3,
+              depth: st.depth || 40,
+              Ap: state.Ap,
+              As: state.As,
+              fmin,
+              fmax,
+            })
+            const arr = []
+            for (let i = 0; i <= N; i++) {
+              const f = Math.pow(
+                10,
+                Math.log10(fmin) + ((Math.log10(fmax) - Math.log10(fmin)) * i) / N,
+              )
+              arr.push({ f, db: 20 * Math.log10(Math.max(zpkMag(z, f), 1e-14)) })
+            }
+            others.push({ id, accent: TYPES[st.type].accent, pts: arr })
+          })
+        }
+
+        let mx = -1e9,
+          mn = 1e9
+        for (const p of pts) {
+          mx = Math.max(mx, p.db)
+          mn = Math.min(mn, p.db)
+        }
+        for (const o of others)
+          for (const p of o.pts) {
+            mx = Math.max(mx, p.db)
+            mn = Math.min(mn, p.db)
+          }
+        let dbMax = Math.max(6, Math.ceil((mx + 3) / 10) * 10)
+        let dbMin = Math.floor((mn - 4) / 10) * 10
+        dbMin = Math.max(dbMin, t === 'bs' ? -60 : -85)
+        if (t === 'notch') dbMin = Math.min(dbMin, -Math.ceil((state.depth + 8) / 10) * 10)
+        if (dbMin > -20) dbMin = -20
+        if (dbMax - dbMin < 40) dbMax = dbMin + 40
+
+        let pMin = 1e9,
+          pMax = -1e9
+        for (const p of pts) {
+          pMin = Math.min(pMin, p.ph)
+          pMax = Math.max(pMax, p.ph)
+        }
+        pMin = Math.floor((pMin + 1e-6) / 45) * 45
+        pMax = Math.ceil((pMax - 1e-6) / 45) * 45
+        if (pMax - pMin < 90) pMax = pMin + 90
+
+        return {
+          t,
+          zpk,
+          dzpk,
+          pts,
+          others,
+          fmin,
+          fmax,
+          dbMin,
+          dbMax,
+          pMin,
+          pMax,
+          Hp,
+          info: analyze(pts, Hp),
+        }
+      }
+      function analyze(pts, Hp) {
+        const n = pts.length
+        let pk = pts[0]
+        for (const p of pts) if (p.db > pk.db) pk = p
+        const t = state.type
+        let refDb
+        if (t === 'lp') refDb = pts[0].db
+        else if (t === 'hp') refDb = pts[n - 1].db
+        else refDb = pk.db
+
+        const tgt = Math.pow(10, (refDb - 3.0103) / 20)
+        const raw = []
+        for (let i = 1; i < n; i++) {
+          const a = pts[i - 1].mag,
+            b = pts[i].mag
+          if (a !== b && (a - tgt) * (b - tgt) <= 0) {
+            const r = (tgt - a) / (b - a)
+            const lf =
+              Math.log10(pts[i - 1].f) + r * (Math.log10(pts[i].f) - Math.log10(pts[i - 1].f))
+            raw.push(Math.pow(10, lf))
+          }
+        }
+        const cs = []
+        for (const f of raw) if (!cs.length || f / cs[cs.length - 1] > 1.03) cs.push(f)
+        const out = { refDb, peak: { f: pk.f, db: pk.db }, f1: null, f2: null, bw: null }
+        if (cs.length >= 2) {
+          out.f1 = cs[0]
+          out.f2 = cs[cs.length - 1]
+          out.bw = out.f2 - out.f1
+        } else if (cs.length) out.f1 = cs[0]
+        return out
+      }
+
+      /* =========================================================
+   7. 绘图
+   ========================================================= */
+      const cv = $('plot'),
+        wrap = $('plotWrap'),
+        tip = $('tip')
+      let raf = 0,
+        hoverX = null
+
+      function scheduleDraw() {
+        if (raf) return
+        raf = requestAnimationFrame(() => {
+          raf = 0
+          draw()
+        })
+      }
+      function niceStep(range) {
+        for (const c of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500]) if (range / c <= 6) return c
+        return 1000
+      }
+      function rrect(ctx, x, y, w, h, r) {
+        ctx.beginPath()
+        ctx.moveTo(x + r, y)
+        ctx.arcTo(x + w, y, x + w, y + h, r)
+        ctx.arcTo(x + w, y + h, x, y + h, r)
+        ctx.arcTo(x, y + h, x, y, r)
+        ctx.arcTo(x, y, x + w, y, r)
+        ctx.closePath()
+      }
+      function showTip(x, y, html) {
+        const tw = tip.offsetWidth || 140,
+          W = wrap.clientWidth
+        tip.style.opacity = '1'
+        tip.style.left = Math.max(tw / 2 + 4, Math.min(x, W - tw / 2 - 4)) + 'px'
+        tip.style.top = y + 'px'
+        tip.innerHTML = html
+      }
+
+      function draw() {
+        if (!D) return
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+        const W = Math.round(wrap.clientWidth),
+          H = Math.round(wrap.clientHeight)
+        if (!W || !H) return
+        if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+          cv.width = Math.round(W * dpr)
+          cv.height = Math.round(H * dpr)
+        }
+        const ctx = cv.getContext('2d')
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        ctx.clearRect(0, 0, W, H)
+
+        const small = W < 520
+        const M = { l: small ? 40 : 52, r: small ? 12 : 16, t: 6, b: small ? 38 : 44 }
+        const accent = TYPES[state.type].accent
+
+        const tag = (text, x, y, color, align, bg) => {
+          ctx.font = `600 ${small ? 9.5 : 10.8}px "Inter","Microsoft YaHei",system-ui,sans-serif`
+          const w = ctx.measureText(text).width
+          let tx = x
+          if (align === 'center') tx = x - w / 2
+          else if (align === 'right') tx = x - w
+          const pad = 4
+          const bx = Math.max(M.l + 2, Math.min(tx - pad, W - M.r - w - pad - 1))
+          ctx.fillStyle = bg || chartColor('#ffffff')
+          rrect(ctx, bx, y - 7.5, w + pad * 2, 15, 3)
+          ctx.fill()
+          ctx.fillStyle = color
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(text, bx + pad, y + 0.5)
+        }
+        const dotAt = (x, y, color, r) => {
+          if (x < M.l - 2 || x > W - M.r + 2) return
+          ctx.beginPath()
+          ctx.arc(x, y, r || 3.3, 0, Math.PI * 2)
+          ctx.fillStyle = chartColor('#fff')
+          ctx.fill()
+          ctx.lineWidth = 2
+          ctx.strokeStyle = color
+          ctx.stroke()
+        }
+
+        if (state.view === 'bode') drawBode(ctx, W, H, M, small, accent, tag, dotAt)
+        else if (state.view === 'group') drawGroup(ctx, W, H, M, small, accent, tag, dotAt)
+        else drawTime(ctx, W, H, M, small, accent, tag, dotAt)
+
+        if (hoverX === null) tip.style.opacity = '0'
+      }
+
+      function axisFrame(ctx, M, W, top, bot) {
+        const pw = W - M.l - M.r
+        ctx.fillStyle = chartColor('#fcfdff')
+        ctx.fillRect(M.l, top, pw, bot - top)
+        ctx.strokeStyle = chartColor('#edf1f7')
+        ctx.lineWidth = 1
+        ctx.strokeRect(M.l + 0.5, top + 0.5, pw - 1, bot - top - 1)
+        return pw
+      }
+
+      function drawBode(ctx, W, H, M, small, accent, tag, dotAt) {
+        const { pts, others, dbMin, dbMax, pMin, pMax, fmin, fmax, info } = D
+        const pw = W - M.l - M.r
+        const gap = small ? 22 : 26
+        const usable = H - M.t - M.b
+        const magTop = M.t + 12,
+          magBot = M.t + (usable - gap) * 0.575
+        const phaseTop = magBot + gap,
+          phaseBot = H - M.b
+        const x0 = Math.log10(fmin),
+          x1 = Math.log10(fmax)
+        const X = (f) => M.l + ((Math.log10(f) - x0) / (x1 - x0)) * pw
+        const Y1 = (db) => magBot - ((db - dbMin) / (dbMax - dbMin)) * (magBot - magTop)
+        const Y2 = (ph) => phaseBot - ((ph - pMin) / (pMax - pMin)) * (phaseBot - phaseTop)
+
+        axisFrame(ctx, M, W, magTop, magBot)
+        axisFrame(ctx, M, W, phaseTop, phaseBot)
+
+        if ((state.type === 'lp' || state.type === 'hp') && !state.digital) {
+          const { fp, fs, Ap, As } = state
+          const y0 = Y1(0),
+            yAp = Y1(-Ap),
+            yAs = Y1(-As)
+          ctx.save()
+          ctx.beginPath()
+          ctx.rect(M.l, magTop, pw, magBot - magTop)
+          ctx.clip()
+          /* 绿色 = 通带允许窗；红色 = 阻带禁区（曲线不得进入） */
+          if (state.type === 'lp') {
+            ctx.fillStyle = 'rgba(16,185,129,.10)'
+            ctx.fillRect(M.l, yAp, Math.max(0, X(fp) - M.l), y0 - yAp)
+            ctx.fillStyle = 'rgba(239,68,68,.055)'
+            ctx.fillRect(X(fs), magTop, M.l + pw - X(fs), Math.max(0, yAs - magTop))
+          } else {
+            ctx.fillStyle = 'rgba(16,185,129,.10)'
+            ctx.fillRect(X(fp), yAp, M.l + pw - X(fp), y0 - yAp)
+            ctx.fillStyle = 'rgba(239,68,68,.055)'
+            ctx.fillRect(M.l, magTop, Math.max(0, X(fs) - M.l), Math.max(0, yAs - magTop))
+          }
+          ctx.restore()
+          ctx.save()
+          ctx.setLineDash([3, 3])
+          ctx.lineWidth = 1
+          ctx.strokeStyle = 'rgba(16,185,129,.55)'
+          ctx.beginPath()
+          ctx.moveTo(M.l, yAp)
+          ctx.lineTo(M.l + pw, yAp)
+          ctx.stroke()
+          ctx.strokeStyle = 'rgba(239,68,68,.5)'
+          ctx.beginPath()
+          ctx.moveTo(M.l, yAs)
+          ctx.lineTo(M.l + pw, yAs)
+          ctx.stroke()
+          ctx.strokeStyle = 'rgba(148,163,184,.55)'
+          ;[fp, fs].forEach((f) => {
+            ctx.beginPath()
+            ctx.moveTo(X(f), magTop)
+            ctx.lineTo(X(f), magBot)
+            ctx.stroke()
+          })
+          ctx.restore()
+          if (yAp > magTop && yAp < magBot)
+            tag(`−${Ap.toFixed(1)} dB`, M.l + pw - 3, yAp - 8, '#0f766e', 'right')
+          if (yAs > magTop && yAs < magBot)
+            tag(`−${As.toFixed(0)} dB`, M.l + pw - 3, yAs - 8, '#b91c1c', 'right')
+        }
+
+        const dbStep = niceStep(dbMax - dbMin)
+        ctx.font = `${small ? 9 : 10}px "Inter",system-ui,sans-serif`
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'middle'
+        for (let v = Math.ceil(dbMin / dbStep) * dbStep; v <= dbMax + 1e-6; v += dbStep) {
+          const y = Y1(v)
+          ctx.beginPath()
+          ctx.moveTo(M.l, y)
+          ctx.lineTo(M.l + pw, y)
+          ctx.strokeStyle = v === 0 ? '#dde4ee' : '#f2f5fa'
+          ctx.stroke()
+          ctx.fillStyle = v === 0 ? '#8b95a5' : '#a9b3c1'
+          ctx.fillText(String(Math.round(v)), M.l - 7, y)
+        }
+        const phStep = pMax - pMin > 180 ? 90 : 45
+        for (let v = Math.ceil(pMin / phStep) * phStep; v <= pMax + 1e-6; v += phStep) {
+          const y = Y2(v)
+          ctx.beginPath()
+          ctx.moveTo(M.l, y)
+          ctx.lineTo(M.l + pw, y)
+          ctx.strokeStyle = v === 0 ? '#dde4ee' : '#f2f5fa'
+          ctx.stroke()
+          ctx.fillStyle = v === 0 ? '#8b95a5' : '#a9b3c1'
+          ctx.fillText(String(Math.round(v)), M.l - 7, y)
+        }
+        const decades = x1 - x0,
+          minor = pw / decades > 74
+        ctx.textBaseline = 'top'
+        for (let d = Math.ceil(x0); d <= Math.floor(x1); d++) {
+          const base = Math.pow(10, d)
+          if (minor) {
+            ctx.strokeStyle = chartColor('#f5f7fb')
+            for (let m = 2; m <= 9; m++) {
+              const fm = base * m
+              if (fm > Math.pow(10, x1)) continue
+              const xm = X(fm)
+              ctx.beginPath()
+              ctx.moveTo(xm, magTop)
+              ctx.lineTo(xm, magBot)
+              ctx.stroke()
+              ctx.beginPath()
+              ctx.moveTo(xm, phaseTop)
+              ctx.lineTo(xm, phaseBot)
+              ctx.stroke()
+            }
+          }
+          const x = X(base)
+          ctx.strokeStyle = chartColor('#e9eef6')
+          ctx.beginPath()
+          ctx.moveTo(x, magTop)
+          ctx.lineTo(x, magBot)
+          ctx.stroke()
+          ctx.beginPath()
+          ctx.moveTo(x, phaseTop)
+          ctx.lineTo(x, phaseBot)
+          ctx.stroke()
+          ctx.fillStyle = chartColor('#9aa6b6')
+          ctx.textAlign = d === Math.ceil(x0) ? 'left' : d === Math.floor(x1) ? 'right' : 'center'
+          ctx.fillText(fmtAxisDecade(d), x, phaseBot + 6)
+        }
+        ctx.save()
+        ctx.fillStyle = chartColor('#a3adbb')
+        ctx.font = '9.5px "Inter",system-ui,sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.translate(10, (magTop + magBot) / 2)
+        ctx.rotate(-Math.PI / 2)
+        ctx.fillText('幅值 / dB', 0, 0)
+        ctx.restore()
+        ctx.save()
+        ctx.fillStyle = chartColor('#a3adbb')
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.translate(10, (phaseTop + phaseBot) / 2)
+        ctx.rotate(-Math.PI / 2)
+        ctx.fillText('相位 / °', 0, 0)
+        ctx.restore()
+        ctx.fillStyle = chartColor('#a3adbb')
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'bottom'
+        ctx.font = '9.5px "Inter",system-ui,sans-serif'
+        ctx.fillText(
+          state.digital ? '频率 f / Hz（对数 · 双线性）' : '频率 f / Hz（对数轴）',
+          M.l + pw / 2,
+          H - 5,
+        )
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(M.l, magTop, pw, magBot - magTop)
+        ctx.clip()
+        for (const o of others) {
+          ctx.beginPath()
+          ctx.strokeStyle = hexA(o.accent, 0.42)
+          ctx.lineWidth = 1.5
+          ctx.lineJoin = 'round'
+          o.pts.forEach((p, i) => {
+            const x = X(p.f),
+              y = Y1(p.db)
+            i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+          })
+          ctx.stroke()
+        }
+        ctx.restore()
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(M.l, magTop, pw, magBot - magTop)
+        ctx.clip()
+        const grad = ctx.createLinearGradient(0, magTop, 0, magBot)
+        grad.addColorStop(0, hexA(accent, 0.17))
+        grad.addColorStop(1, hexA(accent, 0.01))
+        ctx.beginPath()
+        pts.forEach((p, i) => {
+          const x = X(p.f),
+            y = Y1(p.db)
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+        })
+        ctx.lineTo(X(pts[pts.length - 1].f), magBot)
+        ctx.lineTo(X(pts[0].f), magBot)
+        ctx.closePath()
+        ctx.fillStyle = grad
+        ctx.fill()
+        ctx.beginPath()
+        ctx.strokeStyle = accent
+        ctx.lineWidth = 2.2
+        ctx.lineJoin = 'round'
+        ctx.lineCap = 'round'
+        pts.forEach((p, i) => {
+          const x = X(p.f),
+            y = Y1(p.db)
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+        })
+        ctx.stroke()
+        ctx.restore()
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(M.l, phaseTop, pw, phaseBot - phaseTop)
+        ctx.clip()
+        ctx.strokeStyle = hexA(accent, 0.75)
+        ctx.lineWidth = 1.6
+        ctx.setLineDash([5, 4])
+        ctx.lineJoin = 'round'
+        ctx.beginPath()
+        let started = false,
+          pp = null
+        const breakPh = state.type === 'bs' || state.type === 'notch'
+        for (const p of pts) {
+          if (breakPh && pp !== null && Math.abs(p.ph - pp) > 120) started = false
+          const x = X(p.f),
+            y = Y2(p.ph)
+          if (!started) {
+            ctx.moveTo(x, y)
+            started = true
+          } else ctx.lineTo(x, y)
+          pp = p.ph
+        }
+        ctx.stroke()
+        ctx.restore()
+
+        const fx = X(state.f0)
+        ctx.save()
+        ctx.setLineDash([4, 4])
+        ctx.strokeStyle = hexA(accent, 0.4)
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(fx, magTop)
+        ctx.lineTo(fx, phaseBot)
+        ctx.stroke()
+        ctx.restore()
+
+        const yRef = Y1(info.refDb - 3.0103)
+        if (yRef > magTop && yRef < magBot) {
+          ctx.save()
+          ctx.setLineDash([2, 3])
+          ctx.strokeStyle = chartColor('#c6d0de')
+          ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.moveTo(M.l, yRef)
+          ctx.lineTo(M.l + pw, yRef)
+          ctx.stroke()
+          ctx.restore()
+          tag('−3 dB', M.l + pw - 3, yRef - 9, '#93a0b1', 'right')
+        }
+        tag(
+          `${TYPES[state.type].flabelShort} = ${fmtHz(state.f0)}`,
+          Math.max(M.l + 46, Math.min(fx, W - M.r - 48)),
+          magTop + 10,
+          accent,
+          'center',
+        )
+
+        if (info.peak.db > info.refDb + 0.4) {
+          dotAt(X(info.peak.f), Y1(info.peak.db), accent, 3.7)
+          tag(
+            `峰值 ${info.peak.db >= 0 ? '+' : ''}${info.peak.db.toFixed(1)} dB`,
+            M.l + pw - 4,
+            magTop + 10,
+            accent,
+            'right',
+          )
+        }
+        const band = state.type === 'bp' || state.type === 'bs' || state.type === 'notch'
+        const markDb = info.refDb - 3.0103
+        if (band) {
+          if (info.f1)
+            tag(`f₁ ${fmtHz(info.f1)}`, X(info.f1) - 6, Y1(markDb) + 15, '#5b6b82', 'right')
+          if (info.f2)
+            tag(`f₂ ${fmtHz(info.f2)}`, X(info.f2) + 6, Y1(markDb) + 15, '#5b6b82', 'left')
+          if (info.f1) dotAt(X(info.f1), Y1(markDb), accent)
+          if (info.f2) dotAt(X(info.f2), Y1(markDb), accent)
+          if (info.f1 && info.f2) {
+            const xa = X(info.f1),
+              xb = X(info.f2),
+              by = magTop + 40
+            ctx.strokeStyle = hexA(accent, 0.7)
+            ctx.lineWidth = 1.2
+            ctx.beginPath()
+            ctx.moveTo(xa, by - 5)
+            ctx.lineTo(xa, by + 5)
+            ctx.moveTo(xa, by)
+            ctx.lineTo(xb, by)
+            ctx.moveTo(xb, by - 5)
+            ctx.lineTo(xb, by + 5)
+            ctx.stroke()
+            tag(
+              `BW = ${fmtHz(info.bw)}`,
+              Math.max(M.l + 50, Math.min((xa + xb) / 2, W - M.r - 52)),
+              by - 11,
+              accent,
+              'center',
+            )
+          }
+        } else if (info.f1) {
+          dotAt(X(info.f1), Y1(markDb), accent)
+          tag(`−3 dB @ ${fmtHz(info.f1)}`, X(info.f1), Y1(markDb) + 16, '#5b6b82', 'center')
+        }
+        if (state.type === 'notch') {
+          const db0 = 20 * Math.log10(Math.max(CX.abs(D.Hp(state.f0)), 1e-12))
+          dotAt(fx, Y1(db0), accent, 3.7)
+          tag(`${db0.toFixed(1)} dB`, fx, Y1(db0) + 16, accent, 'center')
+        }
+
+        if (hoverX !== null && hoverX > M.l && hoverX < M.l + pw) {
+          const t = (hoverX - M.l) / pw
+          const f = Math.pow(10, x0 + t * (x1 - x0))
+          let best = pts[0],
+            bd = 1e9
+          for (const p of pts) {
+            const d = Math.abs(Math.log10(p.f) - Math.log10(f))
+            if (d < bd) {
+              bd = d
+              best = p
+            }
+          }
+          const x = X(best.f),
+            ym = Y1(best.db),
+            yp = Y2(best.ph)
+          ctx.save()
+          ctx.strokeStyle = 'rgba(15,23,42,.16)'
+          ctx.setLineDash([3, 3])
+          ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.moveTo(x, magTop)
+          ctx.lineTo(x, phaseBot)
+          ctx.stroke()
+          ctx.restore()
+          ctx.beginPath()
+          ctx.arc(x, ym, 4, 0, 7)
+          ctx.fillStyle = accent
+          ctx.fill()
+          ctx.strokeStyle = chartColor('#fff')
+          ctx.lineWidth = 2
+          ctx.stroke()
+          ctx.beginPath()
+          ctx.arc(x, yp, 4, 0, 7)
+          ctx.fillStyle = hexA(accent, 0.8)
+          ctx.fill()
+          ctx.stroke()
+          showTip(
+            x,
+            Math.max(58, ym),
+            `<b>${fmtHz(best.f)}</b><br><span class="k">|H|</span> ${best.mag < 1e-4 ? best.mag.toExponential(1) : best.mag.toFixed(4)} <span class="k">=</span> ${best.db.toFixed(1)} dB<br><span class="k">φ</span> ${best.ph.toFixed(1)}°`,
+          )
+        }
+      }
+
+      function drawGroup(ctx, W, H, M, small, accent, tag, dotAt) {
+        const { pts, fmin, fmax } = D
+        const pw = W - M.l - M.r
+        const top = M.t + 10,
+          bot = H - M.b - 4
+        const x0 = Math.log10(fmin),
+          x1 = Math.log10(fmax)
+        const X = (f) => M.l + ((Math.log10(f) - x0) / (x1 - x0)) * pw
+
+        const gd = []
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[Math.max(0, i - 1)],
+            b = pts[Math.min(pts.length - 1, i + 1)]
+          const dw = 2 * Math.PI * (b.f - a.f)
+          let dp = ((b.ph - a.ph) * Math.PI) / 180
+          if (Math.abs(dp) > Math.PI) dp = 0
+          gd.push({ f: pts[i].f, v: dw === 0 ? 0 : -dp / dw })
+        }
+        const vals = gd
+          .map((g) => g.v)
+          .filter((v) => isFinite(v))
+          .sort((a, b) => a - b)
+        let lo = vals[Math.floor(vals.length * 0.02)]
+        let hi = vals[Math.floor(vals.length * 0.98)]
+        if (!isFinite(lo)) lo = 0
+        if (!isFinite(hi)) hi = 0
+        if (hi - lo < 1e-15) {
+          lo -= 1e-9
+          hi += 1e-9
+        }
+        const padG = (hi - lo) * 0.12
+        const yMin = lo - padG,
+          yMax = hi + padG
+        const mx = Math.max(Math.abs(lo), Math.abs(hi), 1e-12)
+        const Y = (v) => bot - ((v - yMin) / (yMax - yMin)) * (bot - top)
+        const sc = timeScale(mx)
+
+        axisFrame(ctx, M, W, top, bot)
+        const step = niceStep((yMax - yMin) * sc.k)
+        ctx.font = `${small ? 9 : 10}px "Inter",system-ui,sans-serif`
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'middle'
+        for (let v = Math.ceil((yMin * sc.k) / step) * step; v <= yMax * sc.k + 1e-9; v += step) {
+          const y = Y(v / sc.k)
+          ctx.beginPath()
+          ctx.moveTo(M.l, y)
+          ctx.lineTo(M.l + pw, y)
+          ctx.strokeStyle = Math.abs(v) < 1e-9 ? '#dde4ee' : '#f2f5fa'
+          ctx.stroke()
+          ctx.fillStyle = chartColor('#a9b3c1')
+          ctx.fillText(fmtNum(v), M.l - 7, y)
+        }
+        ctx.textBaseline = 'top'
+        for (let d = Math.ceil(x0); d <= Math.floor(x1); d++) {
+          const x = X(Math.pow(10, d))
+          ctx.strokeStyle = chartColor('#e9eef6')
+          ctx.beginPath()
+          ctx.moveTo(x, top)
+          ctx.lineTo(x, bot)
+          ctx.stroke()
+          ctx.fillStyle = chartColor('#9aa6b6')
+          ctx.textAlign = 'center'
+          ctx.fillText(fmtAxisDecade(d), x, bot + 6)
+        }
+        ctx.save()
+        ctx.fillStyle = chartColor('#a3adbb')
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.translate(10, (top + bot) / 2)
+        ctx.rotate(-Math.PI / 2)
+        ctx.fillText(`群时延 / ${sc.u}`, 0, 0)
+        ctx.restore()
+        ctx.fillStyle = chartColor('#a3adbb')
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'bottom'
+        ctx.font = '9.5px "Inter",system-ui,sans-serif'
+        ctx.fillText('频率 f / Hz', M.l + pw / 2, H - 5)
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(M.l, top, pw, bot - top)
+        ctx.clip()
+        ctx.beginPath()
+        ctx.strokeStyle = accent
+        ctx.lineWidth = 2
+        ctx.lineJoin = 'round'
+        gd.forEach((g, i) => {
+          const x = X(g.f),
+            y = Y(Math.max(yMin, Math.min(yMax, g.v)))
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+        })
+        ctx.stroke()
+        ctx.restore()
+
+        const fx = X(state.f0)
+        ctx.save()
+        ctx.setLineDash([4, 4])
+        ctx.strokeStyle = hexA(accent, 0.4)
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(fx, top)
+        ctx.lineTo(fx, bot)
+        ctx.stroke()
+        ctx.restore()
+
+        let near = gd[0],
+          bd = 1e9
+        for (const g of gd) {
+          const d = Math.abs(Math.log10(g.f) - Math.log10(state.f0))
+          if (d < bd) {
+            bd = d
+            near = g
+          }
+        }
+        dotAt(X(near.f), Y(near.v), accent, 3.7)
+        tag(
+          `τg = ${fmtNum(near.v * sc.k)} ${sc.u}`,
+          Math.max(M.l + 50, Math.min(fx, W - M.r - 62)),
+          top + 12,
+          accent,
+          'center',
+        )
+
+        if (hoverX !== null && hoverX > M.l && hoverX < M.l + pw) {
+          const t = (hoverX - M.l) / pw
+          const f = Math.pow(10, x0 + t * (x1 - x0))
+          let b = gd[0],
+            dd = 1e9
+          for (const g of gd) {
+            const q = Math.abs(Math.log10(g.f) - Math.log10(f))
+            if (q < dd) {
+              dd = q
+              b = g
+            }
+          }
+          const x = X(b.f),
+            y = Y(Math.max(yMin, Math.min(yMax, b.v)))
+          ctx.save()
+          ctx.strokeStyle = 'rgba(15,23,42,.16)'
+          ctx.setLineDash([3, 3])
+          ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.moveTo(x, top)
+          ctx.lineTo(x, bot)
+          ctx.stroke()
+          ctx.restore()
+          ctx.beginPath()
+          ctx.arc(x, y, 4, 0, 7)
+          ctx.fillStyle = accent
+          ctx.fill()
+          ctx.strokeStyle = chartColor('#fff')
+          ctx.lineWidth = 2
+          ctx.stroke()
+          showTip(
+            x,
+            Math.max(56, y),
+            `<b>${fmtHz(b.f)}</b><br><span class="k">τg</span> ${fmtNum(b.v * sc.k)} ${sc.u}`,
+          )
+        }
+      }
+
+      function fft(re, im, inverse) {
+        const n = re.length
+        for (let i = 1, j = 0; i < n; i++) {
+          let bit = n >> 1
+          for (; j & bit; bit >>= 1) j ^= bit
+          j ^= bit
+          if (i < j) {
+            let t = re[i]
+            re[i] = re[j]
+            re[j] = t
+            t = im[i]
+            im[i] = im[j]
+            im[j] = t
+          }
+        }
+        for (let len = 2; len <= n; len <<= 1) {
+          const ang = ((2 * Math.PI) / len) * (inverse ? 1 : -1)
+          const wr = Math.cos(ang),
+            wi = Math.sin(ang)
+          for (let i = 0; i < n; i += len) {
+            let cr = 1,
+              ci = 0
+            for (let k = 0; k < len / 2; k++) {
+              const ur = re[i + k],
+                ui = im[i + k]
+              const vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci
+              const vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr
+              re[i + k] = ur + vr
+              im[i + k] = ui + vi
+              re[i + k + len / 2] = ur - vr
+              im[i + k + len / 2] = ui - vi
+              const ncr = cr * wr - ci * wi
+              ci = cr * wi + ci * wr
+              cr = ncr
+            }
+          }
+        }
+        if (inverse)
+          for (let i = 0; i < n; i++) {
+            re[i] /= n
+            im[i] /= n
+          }
+      }
+      function timeResponse() {
+        const N = 8192
+        const re = new Array(N).fill(0),
+          im = new Array(N).fill(0)
+        let dt
+        if (state.digital) {
+          for (let k = 0; k < N; k++) {
+            const h = D.Hp((k / N) * state.fsamp)
+            re[k] = h.re
+            im[k] = h.im
+          }
+          dt = 1 / state.fsamp
+        } else {
+          const wmax = 2 * Math.PI * state.f0 * 300
+          for (let k = 0; k <= N / 2; k++) {
+            const h = zpkEval(D.zpk, R(0, (wmax * k) / (N / 2)))
+            re[k] = h.re
+            im[k] = h.im
+            if (k > 0 && k < N / 2) {
+              re[N - k] = h.re
+              im[N - k] = -h.im
+            }
+          }
+          dt = Math.PI / wmax
+        }
+        fft(re, im, true)
+        /* 模拟域：IFFT 结果需乘 1/dt 才是连续冲激响应；数字域 h[n] 本身即为结果 */
+        if (!state.digital) for (let i = 0; i < N; i++) re[i] /= dt
+        return { h: re, dt }
+      }
+      function drawTime(ctx, W, H, M, small, accent, tag, dotAt) {
+        const { h, dt } = timeResponse()
+        const stepView = state.view === 'step'
+        const sig = new Array(h.length).fill(0)
+        if (stepView) {
+          let acc = 0
+          for (let i = 0; i < h.length; i++) {
+            acc += h[i] * dt
+            sig[i] = acc
+          }
+        } else for (let i = 0; i < h.length; i++) sig[i] = h[i]
+
+        let aMax = 0
+        for (let i = 0; i < sig.length; i++) aMax = Math.max(aMax, Math.abs(sig[i]))
+        let last = 0
+        for (let i = sig.length - 1; i >= 0; i--) {
+          if (Math.abs(sig[i]) > aMax * 0.002) {
+            last = i
+            break
+          }
+        }
+        const show = Math.min(sig.length, Math.max(64, Math.ceil(last * 1.15)))
+
+        let mx = -1e9,
+          mn = 1e9
+        for (let i = 0; i < show; i++) {
+          mx = Math.max(mx, sig[i])
+          mn = Math.min(mn, sig[i])
+        }
+        const pad = (mx - mn) * 0.12 || 0.1
+        mx += pad
+        mn -= pad
+        const pw = W - M.l - M.r
+        const top = M.t + 10,
+          bot = H - M.b - 4
+        const T = (show - 1) * dt
+        const X = (t) => M.l + (t / T) * pw
+        const Y = (v) => bot - ((v - mn) / (mx - mn)) * (bot - top)
+        const sc = timeScale(T)
+
+        axisFrame(ctx, M, W, top, bot)
+        const ystep = niceStep(mx - mn)
+        ctx.font = `${small ? 9 : 10}px "Inter",system-ui,sans-serif`
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'middle'
+        for (let v = Math.ceil(mn / ystep) * ystep; v <= mx + 1e-9; v += ystep) {
+          const y = Y(v)
+          ctx.beginPath()
+          ctx.moveTo(M.l, y)
+          ctx.lineTo(M.l + pw, y)
+          ctx.strokeStyle = Math.abs(v) < 1e-9 ? '#dde4ee' : '#f2f5fa'
+          ctx.stroke()
+          ctx.fillStyle = chartColor('#a9b3c1')
+          ctx.fillText(fmtNum(v), M.l - 7, y)
+        }
+        const tstep = niceStep(T * sc.k)
+        ctx.textBaseline = 'top'
+        for (let v = 0; v <= T * sc.k + 1e-12; v += tstep) {
+          const x = M.l + (v / sc.k / T) * pw
+          ctx.strokeStyle = chartColor('#e9eef6')
+          ctx.beginPath()
+          ctx.moveTo(x, top)
+          ctx.lineTo(x, bot)
+          ctx.stroke()
+          ctx.fillStyle = chartColor('#9aa6b6')
+          ctx.textAlign = 'center'
+          ctx.fillText(fmtNum(v), x, bot + 6)
+        }
+        ctx.save()
+        ctx.fillStyle = chartColor('#a3adbb')
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.translate(10, (top + bot) / 2)
+        ctx.rotate(-Math.PI / 2)
+        ctx.fillText(stepView ? '幅度' : 'h(t)', 0, 0)
+        ctx.restore()
+        ctx.fillStyle = chartColor('#a3adbb')
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'bottom'
+        ctx.font = '9.5px "Inter",system-ui,sans-serif'
+        ctx.fillText(`时间 t / ${sc.u}`, M.l + pw / 2, H - 5)
+
+        if (stepView) {
+          ctx.save()
+          ctx.setLineDash([3, 3])
+          ctx.strokeStyle = chartColor('#cbd5e1')
+          ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.moveTo(M.l, Y(1))
+          ctx.lineTo(M.l + pw, Y(1))
+          ctx.stroke()
+          ctx.restore()
+        }
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(M.l, top, pw, bot - top)
+        ctx.clip()
+        ctx.beginPath()
+        ctx.strokeStyle = accent
+        ctx.lineWidth = 1.8
+        ctx.lineJoin = 'round'
+        for (let i = 0; i < show; i++) {
+          const x = X(i * dt),
+            y = Y(sig[i])
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+        }
+        ctx.stroke()
+        ctx.restore()
+
+        let pi = 0
+        for (let i = 0; i < show; i++) if (Math.abs(sig[i]) > Math.abs(sig[pi])) pi = i
+        dotAt(X(pi * dt), Y(sig[pi]), accent, 3.3)
+        tag(
+          `峰值 ${fmtNum(sig[pi])} @ ${fmtNum(pi * dt * sc.k)} ${sc.u}`,
+          Math.max(M.l + 58, Math.min(X(pi * dt), W - M.r - 74)),
+          top + 12,
+          accent,
+          'center',
+        )
+
+        if (hoverX !== null && hoverX > M.l && hoverX < M.l + pw) {
+          const i = Math.round(((hoverX - M.l) / pw) * (show - 1))
+          if (i >= 0 && i < show) {
+            const x = X(i * dt),
+              y = Y(sig[i])
+            ctx.save()
+            ctx.strokeStyle = 'rgba(15,23,42,.16)'
+            ctx.setLineDash([3, 3])
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(x, top)
+            ctx.lineTo(x, bot)
+            ctx.stroke()
+            ctx.restore()
+            ctx.beginPath()
+            ctx.arc(x, y, 4, 0, 7)
+            ctx.fillStyle = accent
+            ctx.fill()
+            ctx.strokeStyle = chartColor('#fff')
+            ctx.lineWidth = 2
+            ctx.stroke()
+            showTip(
+              x,
+              Math.max(56, y),
+              `<b>t = ${fmtNum(i * dt * sc.k)} ${sc.u}</b><br><span class="k">${stepView ? 'y' : 'h'}</span> ${fmtNum(sig[i])}`,
+            )
+          }
+        }
+      }
+
+      /* =========================================================
+   8. 读数
+   ========================================================= */
+      function curOrder() {
+        if (state.type === 'notch') return 2
+        if (state.family === 'custom') return 2
+        if (state.type === 'bp' || state.type === 'bs') return state.N * 2
+        return state.N
+      }
+      function updateHero() {
+        const T = TYPES[state.type]
+        $('heroTitle').textContent = T.full
+        $('heroSub').textContent =
+          state.type === 'notch'
+            ? `单陷波 · ${curOrder()} 阶 · ${T.desc}`
+            : `${famName()}逼近 · ${curOrder()} 阶 · ${T.desc}`
+        $('heroBadges').innerHTML = `
+    <span class="badge acc">${famName()}</span>
+    <span class="badge">${curOrder()} 阶</span>
+    <span class="badge">${state.digital ? '数字域 ' + fmtHz(state.fsamp) : '模拟域 s'}</span>`
+        document.documentElement.style.setProperty('--c', T.accent)
+        document.documentElement.style.setProperty('--tint', hexA(T.accent, 0.08))
+        document.documentElement.style.setProperty('--tintb', hexA(T.accent, 0.2))
+      }
+      function updateMetrics() {
+        const { info } = D
+        const T = TYPES[state.type]
+        const dbTxt = (v) => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1)
+        const rows = []
+        rows.push([`特征频率 ${T.fsym}`, fmtHz(state.f0)])
+        rows.push(['滤波器阶数', String(curOrder())])
+        if (state.type === 'bp' || state.type === 'bs' || state.type === 'notch')
+          rows.push(['品质因数 Q', qDisp(state.Q)])
+        if (info.bw) rows.push(['−3 dB 带宽', fmtHz(info.bw)])
+        else if (info.f1) rows.push(['−3 dB 截止', fmtHz(info.f1)])
+        rows.push([
+          '峰值增益',
+          dbTxt(info.peak.db) + ' dB' + (info.peak.db > info.refDb + 0.2 ? '<em>有峰化</em>' : ''),
+        ])
+        if (state.type === 'notch') rows.push(['陷波深度', state.depth.toFixed(0) + ' dB'])
+
+        const a = D.Hp(state.f0 * 0.999),
+          b = D.Hp(state.f0 * 1.001)
+        let dph = Math.atan2(b.im, b.re) - Math.atan2(a.im, a.re)
+        while (dph > Math.PI) dph -= 2 * Math.PI
+        while (dph < -Math.PI) dph += 2 * Math.PI
+        const gd0 = -dph / (2 * Math.PI * state.f0 * 0.002)
+        if (Math.abs(dph) > 0.9 * Math.PI) {
+          /* 陷波/带阻在 f₀ 处相位跳变 180°，差分跨过跳变会算出无意义的巨大值 */
+          rows.push([`群时延 @ ${T.flabelShort}`, '<em>相位在此跳变</em>'])
+        } else if (isFinite(gd0)) {
+          const sc = timeScale(gd0)
+          rows.push([`群时延 @ ${T.flabelShort}`, fmtNum(gd0 * sc.k) + ' ' + sc.u])
+        }
+
+        if ((state.type === 'lp' || state.type === 'hp') && !state.digital) {
+          const spec = { fp: state.fp, fs: state.fs, Ap: state.Ap, As: state.As }
+          const res = specCheck(
+            (f) => 20 * Math.log10(Math.max(CX.abs(D.Hp(f)), 1e-12)),
+            state.type,
+            spec,
+          )
+          rows.push([
+            '通带最差',
+            `<span class="${res.okPass ? 'ok' : 'bad'}">${dbTxt(res.passMin)} dB</span>`,
+          ])
+          rows.push([
+            '阻带最差',
+            `<span class="${res.okStop ? 'ok' : 'bad'}">${dbTxt(res.stopMax)} dB</span>`,
+          ])
+        }
+        if (state.digital)
+          rows.push([
+            '数字截止偏移',
+            state.type === 'notch' ? '<em>零点精确定位</em>' : '<em>双线性翘曲</em>',
+          ])
+        $('metrics').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
+
+        const vd = $('verdict')
+        if (vd && (state.type === 'lp' || state.type === 'hp') && !state.digital) {
+          const spec = { fp: state.fp, fs: state.fs, Ap: state.Ap, As: state.As }
+          const res = specCheck(
+            (f) => 20 * Math.log10(Math.max(CX.abs(D.Hp(f)), 1e-12)),
+            state.type,
+            spec,
+          )
+          if (res.okPass && res.okStop) {
+            vd.className = 'verdict on ok'
+            vd.innerHTML = `满足规格：通带 ${dbTxt(res.passMin)} dB（≥ −${state.Ap}），阻带 ${dbTxt(res.stopMax)} dB（≤ −${state.As}）。`
+          } else {
+            vd.className = 'verdict on bad'
+            const p = res.okPass
+              ? ''
+              : `通带最差 ${dbTxt(res.passMin)} dB，超出 ${(Math.abs(res.passMin) - state.Ap).toFixed(2)} dB；`
+            const s = res.okStop
+              ? ''
+              : `阻带最差 ${dbTxt(res.stopMax)} dB，差 ${(state.As + res.stopMax).toFixed(1)} dB；`
+            vd.innerHTML = `不满足规格：${p}${s}可提高阶数或换用更陡的逼近。`
+          }
+        }
+      }
+      function flashVerdict(cls, msg) {
+        const vd = $('verdict')
+        if (!vd) return
+        vd.className = 'verdict on ' + cls
+        vd.textContent = msg
+      }
+
+      function updateInfo() {
+        const t = state.type,
+          N = curOrder()
+        const hasFiniteZero = D.zpk.zeros.some((z) => Math.abs(z.re) > 1e-9)
+        let tf = '',
+          sub = '',
+          bullets = [],
+          impl = ''
+        const w0 = 2 * Math.PI * state.f0
+
+        if (t === 'lp') {
+          tf = hasFiniteZero
+            ? `H(s) = K·${frac('∏(s − z<sub>i</sub>)', '∏(s − p<sub>i</sub>)')}`
+            : `H(s) = ${frac('K', '∏<sub>i</sub>(s − p<sub>i</sub>)')}`
+          sub = `<span>${N} 阶全极点系统</span><span>ω<sub>c</sub> = ${fmtNum(w0)} rad/s</span>${hasFiniteZero ? '<span>含阻带零点</span>' : ''}`
+        } else if (t === 'hp') {
+          tf = `H(s) = ${frac('K·s<sup>' + N + '</sup>', '∏<sub>i</sub>(s − p<sub>i</sub>)')}`
+          sub = `<span>原点处 ${N} 重零点</span><span>ω<sub>c</sub> = ${fmtNum(w0)} rad/s</span>`
+        } else if (t === 'bp') {
+          tf = `H(s) = ${frac('K·s<sup>' + state.N + '</sup>', '∏<sub>i</sub>(s − p<sub>i</sub>)')}`
+          sub = `<span>带宽 BW = f₀/Q = ${fmtHz(state.f0 / state.Q)}</span><span>阶数 ${N}</span>`
+        } else if (t === 'bs') {
+          tf = `H(s) = ${frac('K·∏(s<sup>2</sup> + ω<sub>0</sub><sup>2</sup>)', '∏<sub>i</sub>(s − p<sub>i</sub>)')}`
+          sub = `<span>虚轴零点对位于 ±jω₀</span><span>BW = ${fmtHz(state.f0 / state.Q)}</span>`
+        } else {
+          tf = `H(s) = ${frac('K·(s<sup>2</sup> + 2ζω<sub>0</sub>s + ω<sub>0</sub><sup>2</sup>)', 's<sup>2</sup> + (ω<sub>0</sub>/Q)s + ω<sub>0</sub><sup>2</sup>')}`
+          sub = `<span>ζ = δ/2Q，f₀ 处衰减 ${state.depth} dB</span><span>Q = ${qDisp(state.Q)}</span>`
+        }
+
+        if (t === 'lp' || t === 'hp') {
+          const famName = FAMILIES.find((f) => f.k === state.family).n
+          bullets = [
+            `<b>${famName}</b>：${familyNote(state.family)}`,
+            `每增加一阶，阻带斜率增加 20 dB/dec——当前 ${N} 阶对应 ${t === 'lp' ? '−' : '+'}${20 * N} dB/dec。`,
+            `给定规格（f<sub>p</sub>、f<sub>s</sub>、A<sub>p</sub>、A<sub>s</sub>）后，可反解满足指标的最小阶数；不同逼近族的效率差别很大。`,
+          ]
+          impl = `实现：${implNote(state.family)}`
+        } else if (t === 'bp' || t === 'bs') {
+          bullets = [
+            `由归一化低通原型经<b>频率变换</b>得到：原型阶数 ${state.N}，变换后阶数 ${N}。`,
+            `品质因数 Q = f₀/BW 决定选择性，Q 越大带宽越窄、过渡越陡，群时延峰也越高。`,
+            t === 'bp'
+              ? '中心频率处阻抗最小、电流最大，两侧分别按低通与高通规律衰减。'
+              : '串联 LC 在 f₀ 处谐振、把该频率旁路到地形成阻带，相位在阻带内翻转 180°。',
+          ]
+          impl = '实现：RLC 谐振网络、双二阶（Biquad）或有源 Sallen-Key / MFB 结构。'
+        } else {
+          bullets = [
+            '陷波器是<b>二阶带阻</b>的极端形式：阻带极窄，只对单一频率做深度抑制（如 50/60 Hz 工频）。',
+            `零点位于 ±jω₀ 附近；理想零点衰减无穷大，实际受元件容差限制，用深度 D = ${state.depth} dB 描述残余。`,
+            'Q 越大陷波越窄，对邻近频率的幅值与相位影响越小，但对元件匹配越敏感。',
+          ]
+          impl = '实现：无源双 T 网络 + 缓冲，或有源 Twin-T（正反馈提升 Q）、开关电容陷波器。'
+        }
+
+        $('formula').innerHTML = `<div class="fmain">${tf}</div><div class="fsub">${sub}</div>`
+        $('plist').innerHTML = bullets.map((b) => `<li>${b}</li>`).join('')
+        $('impl').innerHTML = `<b>实现方式</b>　${impl}`
+        $('pzBox').innerHTML = pzSvg()
+        $('pzNote').innerHTML = pzNote()
+      }
+      function familyNote(k) {
+        return (
+          {
+            butter: '通带最大平坦，−3 dB 落在 f_c，幅频单调下降。',
+            cheb1: '通带内等波纹（波纹 = A_p），同阶数下过渡带比巴特沃斯更陡。',
+            cheb2: '通带平坦、阻带等波纹，零点落在阻带内形成陷波坑。',
+            bessel: '群时延最平坦、相位最接近线性，但幅频选择性最差。',
+            custom: '直接指定二阶极点位置，用 Q 控制峰化与阻尼。',
+          }[k] || ''
+        )
+      }
+      function implNote(k) {
+        return (
+          {
+            butter: 'RC/RL 级联或 Sallen-Key 低通节',
+            cheb1: '有源 Sallen-Key / MFB 节，需按波纹分配各级 Q',
+            cheb2: '含阻带零点的有源节或 LC 梯形网络',
+            bessel: '有源 Bessel 节，常用于抗混叠与脉冲保真',
+            custom: '通用二阶节（Biquad）',
+          }[k] || '通用二阶节'
+        )
+      }
+      function pzSvg() {
+        const { zpk } = D
+        const W = 200,
+          H = 150
+        let mx = 0
+        for (const p of zpk.poles) mx = Math.max(mx, Math.abs(p.re), Math.abs(p.im))
+        for (const z of zpk.zeros) mx = Math.max(mx, Math.abs(z.re), Math.abs(z.im))
+        mx = Math.max(mx, 1e-9)
+        const lim = mx * 1.25
+        const sx = (v) => 26 + ((v + lim) / (2 * lim)) * (W - 40)
+        const sy = (v) => H / 2 - (v / lim) * ((H - 38) / 2)
+        const ox = sx(0),
+          oy = sy(0)
+        let g = ''
+        g += `<line x1="${sx(-lim)}" y1="${oy}" x2="${sx(lim)}" y2="${oy}" stroke="#cdd7e5"/>`
+        g += `<line x1="${ox}" y1="${sy(lim)}" x2="${ox}" y2="${sy(-lim)}" stroke="#cdd7e5"/>`
+        g += `<text x="${sx(lim) - 2}" y="${oy + 12}" font-size="8.5" fill="#a3adbb" text-anchor="end">σ</text>`
+        g += `<text x="${ox + 5}" y="${sy(lim) + 7}" font-size="8.5" fill="#a3adbb">jω</text>`
+        for (const z of zpk.zeros)
+          g += `<circle cx="${sx(z.re)}" cy="${sy(z.im)}" r="4" fill="#fff" stroke="#0f172a" stroke-width="1.5"/>`
+        for (const p of zpk.poles) {
+          const cx = sx(p.re),
+            cy = sy(p.im)
+          g += `<line x1="${cx - 4}" y1="${cy - 4}" x2="${cx + 4}" y2="${cy + 4}" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/>`
+          g += `<line x1="${cx - 4}" y1="${cy + 4}" x2="${cx + 4}" y2="${cy - 4}" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/>`
+        }
+        return `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`
+      }
+      function pzNote() {
+        const np = D.zpk.poles.length
+        const nz = D.zpk.zeros.filter((z) => Math.abs(z.re) > 1e-9).length
+        const ni = D.zpk.zeros.length - nz
+        return `极点 ${np} 个（×），有限零点 ${nz} 个（○）${ni ? `，原点零点 ${ni} 重` : ''}；<br>极点全部位于左半平面，系统稳定。`
+      }
+      function updateComponents() {
+        const f0 = state.f0
+        let items = []
+        if (state.type === 'lp' || state.type === 'hp') {
+          $('compHd').textContent = '参考元件值（取 C = 10 nF）'
+          const R = 1 / (2 * Math.PI * f0 * 10e-9)
+          items = [
+            ['R', fmtR(R)],
+            ['C', '10 nF'],
+            ['f', fmtHz(1 / (2 * Math.PI * R * 10e-9))],
+          ]
+        } else if (state.type === 'notch') {
+          $('compHd').textContent = '参考元件值（双 T，取 C = 10 nF）'
+          const R = 1 / (2 * Math.PI * f0 * 10e-9)
+          items = [
+            ['R', fmtR(R)],
+            ['2R', fmtR(2 * R)],
+            ['C', '10 nF'],
+            ['无源 Q', '≈0.25'],
+          ]
+        } else {
+          $('compHd').textContent = '参考元件值（取 L = 10 mH）'
+          const w = 2 * Math.PI * f0,
+            L = 10e-3
+          items = [
+            ['R', fmtR((w * L) / state.Q)],
+            ['L', '10 mH'],
+            ['C', withUnit(1 / (w * w * L), 'F')],
+          ]
+        }
+        $('components').innerHTML = items
+          .map(([k, v]) => `<span class="comp">${k}<b>${v}</b></span>`)
+          .join('')
+      }
+
+      /* =========================================================
+   9. 系数与导出
+   ========================================================= */
+      function polyFromRoots(roots) {
+        let c = [R(1, 0)]
+        for (const r of roots) {
+          const nc = new Array(c.length + 1).fill(0).map(() => R(0, 0))
+          for (let i = 0; i < c.length; i++) {
+            nc[i] = CX.add(nc[i], c[i])
+            nc[i + 1] = CX.add(nc[i + 1], CX.mul(c[i], CX.scale(r, -1)))
+          }
+          c = nc
+        }
+        return c.map((v) => v.re)
+      }
+      function coefArrays() {
+        /* 数字域陷波直接给闭式系数：绕开"零极点→多项式展开"的 1e-14 级舍入，
+     与 MATLAB iirnotch 的 b/a 逐位相同 */
+        if (state.type === 'notch' && state.digital) {
+          const w0 = (2 * Math.PI * state.f0) / state.fsamp
+          const Q = Math.max(state.Q, 0.02)
+          const alpha = Math.sin(w0) / (2 * Q)
+          const c = Math.cos(w0)
+          const a1 = (-2 * c) / (1 + alpha),
+            a2 = (1 - alpha) / (1 + alpha)
+          const r = state.depth >= 79.5 ? 1 : 1 - Math.pow(10, -state.depth / 20)
+          const g = r >= 1 ? 1 / (1 + alpha) : (1 + a1 + a2) / (1 - 2 * r * c + r * r)
+          return { b: [g, -2 * r * c * g, r * r * g], a: [1, a1, a2] }
+        }
+        const z = state.digital ? D.dzpk : D.zpk
+        let a = polyFromRoots(z.poles)
+        let b = polyFromRoots(z.zeros).map((v) => v * z.k)
+        const a0 = a[0] || 1
+        return { b: b.map((v) => v / a0), a: a.map((v) => v / a0) }
+      }
+      function sosArrays() {
+        const z = state.digital ? D.dzpk : D.zpk
+        const poles = z.poles.slice(),
+          zeros = z.zeros.slice()
+        const usedP = new Array(poles.length).fill(false)
+        const usedZ = new Array(zeros.length).fill(false)
+        const secs = []
+        for (let i = 0; i < poles.length; i++) {
+          if (usedP[i]) continue
+          const p = poles[i]
+          if (Math.abs(p.im) < 1e-9) {
+            secs.push({ p: [p], z: [], order: 1 })
+            usedP[i] = true
+            continue
+          }
+          let j = -1
+          for (let k = 0; k < poles.length; k++) {
+            if (
+              k !== i &&
+              !usedP[k] &&
+              Math.abs(poles[k].re - p.re) < 1e-6 * Math.max(1, Math.abs(p.re)) &&
+              Math.abs(poles[k].im + p.im) < 1e-6 * Math.max(1, Math.abs(p.im))
+            ) {
+              j = k
+              break
+            }
+          }
+          secs.push({ p: j >= 0 ? [p, poles[j]] : [p, R(p.re, -p.im)], z: [], order: 2 })
+          usedP[i] = true
+          if (j >= 0) usedP[j] = true
+        }
+        /* 先配共轭零点对，再按各节剩余容量分配实零点（含原点重零点） */
+        zeros.forEach((zz, k) => {
+          if (usedZ[k] || Math.abs(zz.im) < 1e-9) return
+          const sec = secs.find((s) => s.order === 2 && s.z.length === 0)
+          if (!sec) return
+          let m = -1
+          for (let q = k + 1; q < zeros.length; q++) {
+            if (
+              !usedZ[q] &&
+              Math.abs(zeros[q].re - zz.re) < 1e-6 * Math.max(1, Math.abs(zz.re)) &&
+              Math.abs(zeros[q].im + zz.im) < 1e-6 * Math.max(1, Math.abs(zz.im))
+            ) {
+              m = q
+              break
+            }
+          }
+          sec.z.push(zz)
+          usedZ[k] = true
+          if (m >= 0) {
+            sec.z.push(zeros[m])
+            usedZ[m] = true
+          }
+        })
+        zeros.forEach((zz, k) => {
+          if (usedZ[k]) return
+          const sec = secs.find((s) => s.z.length < s.order)
+          if (sec) {
+            sec.z.push(zz)
+            usedZ[k] = true
+          }
+        })
+        const out = []
+        secs.forEach((s, i) => {
+          const a = polyFromRoots(s.p)
+          let b = polyFromRoots(s.z)
+          if (i === 0 && state.digital) {
+            /* 高位补零 */
+          }
+          out.push({ b, a })
+        })
+        /* 总增益 k 只需乘一次（各节均为首一多项式） */
+        if (out.length) out[0].b = out[0].b.map((v) => v * z.k)
+        return out
+      }
+      /* 系数输出格式：最多 12 位小数，四舍五入，尾零省略。
+   用 BigInt 走 double 的精确十进制展开，不依赖 toFixed 的 17 位上限。 */
+      const COEF_DEC = 12
+      function decN(x, N = COEF_DEC) {
+        if (!isFinite(x)) return String(x)
+        const neg = x < 0
+        const ax = Math.abs(x)
+        let ip = '0',
+          fp = ''
+        if (ax !== 0) {
+          const buf = new DataView(new ArrayBuffer(8))
+          buf.setFloat64(0, ax)
+          const hi = buf.getUint32(0),
+            lo = buf.getUint32(4)
+          const eb = (hi >>> 20) & 0x7ff
+          let mant = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo)
+          let e
+          if (eb === 0) {
+            e = -1074
+          } else {
+            mant |= 1n << 52n
+            e = eb - 1075
+          }
+          let digits, pos
+          if (e >= 0) {
+            digits = (mant << BigInt(e)).toString()
+            pos = digits.length
+          } else {
+            const k = -e
+            digits = (mant * 5n ** BigInt(k)).toString()
+            pos = digits.length - k
+          }
+          if (pos <= 0) {
+            ip = '0'
+            fp = '0'.repeat(-pos) + digits
+          } else if (pos >= digits.length) {
+            ip = digits + '0'.repeat(pos - digits.length)
+            fp = ''
+          } else {
+            ip = digits.slice(0, pos)
+            fp = digits.slice(pos)
+          }
+        }
+        fp = (fp + '0'.repeat(N + 1)).slice(0, N + 1)
+        let keep = fp.slice(0, N)
+        if (fp.charCodeAt(N) - 48 >= 5) {
+          const arr = (ip + keep).split('')
+          let i = arr.length - 1
+          while (i >= 0) {
+            if (arr[i] === '9') {
+              arr[i] = '0'
+              i--
+            } else {
+              arr[i] = String.fromCharCode(arr[i].charCodeAt(0) + 1)
+              break
+            }
+          }
+          const t = arr.join('')
+          ip = t.slice(0, t.length - N) || '0'
+          keep = t.slice(t.length - N)
+        }
+        keep = keep.replace(/0+$/, '')
+        let out = keep ? ip + '.' + keep : ip
+        if (neg && out !== '0') out = '-' + out
+        return out
+      }
+      function fmtVec(arr) {
+        return arr
+          .map((v) => {
+            if (!isFinite(v)) return 'NaN'
+            if (v === 0) return '0'
+            if (Math.abs(v) >= 1e5 || Math.abs(v) < 1e-4) return v.toExponential(4)
+            return String(parseFloat(v.toPrecision(6)))
+          })
+          .join('  ')
+      }
+      function coefText() {
+        const { b, a } = coefArrays()
+        const head = state.digital ? '% 数字域系数（z 的降幂）' : '% 模拟域系数（s 的降幂）'
+        const fam = famName()
+        const rows = (arr) => arr.map((v) => decN(v)).join('\n')
+        return (
+          `${head}\n% ${TYPES[state.type].full} · ${fam} · ${curOrder()} 阶 · f0=${fmtNum(state.f0)} Hz\n\n` +
+          `分子:\n${rows(b)}\n\n分母:\n${rows(a)}\n`
+        )
+      }
+      function sosText() {
+        const secs = sosArrays()
+        let out = state.digital
+          ? '% 二阶节：H(z) = Π (b0 + b1 z⁻¹ + b2 z⁻²)/(1 + a1 z⁻¹ + a2 z⁻²)\n\n'
+          : '% 二阶节：H(s) = Π (b0 + b1 s + b2 s²)/(a0 + a1 s + a2 s²)\n\n'
+        secs.forEach((s, i) => {
+          out += `% 第 ${i + 1} 节\nb = [${fmtVec(s.b)} ]\na = [${fmtVec(s.a)} ]\n\n`
+        })
+        return out.trim()
+      }
+      function codeText() {
+        const { b, a } = coefArrays()
+        const fam = famName()
+        const bv = '[' + b.map((v) => parseFloat(v.toPrecision(6))).join(' ') + ']'
+        const av = '[' + a.map((v) => parseFloat(v.toPrecision(6))).join(' ') + ']'
+        return (
+          `%% ${TYPES[state.type].name} · ${fam} · ${curOrder()} 阶 · f0=${fmtNum(state.f0)} Hz\n` +
+          `%% ${state.digital ? '数字域 fs=' + state.fsamp + ' Hz' : '模拟域'}\n` +
+          `b = ${bv};\na = ${av};\n\n` +
+          `% ---- MATLAB ----\n[H,f] = freqz(b,a,2048${state.digital ? ',' + state.fsamp : ''});\nplot(f,20*log10(abs(H)));\n\n` +
+          `% ---- Python ----\n# from scipy.signal import freqz, lfilter\n# w,h = freqz(b, a, worN=2048${state.digital ? ', fs=' + state.fsamp : ''})\n# y = lfilter(b, a, x)`
+        )
+      }
+      function updateCoef() {
+        $('coefMode').textContent = state.digital ? '数字域 z' : '模拟域 s'
+        $('coefBox').textContent =
+          state.codeTab === 'ba' ? coefText() : state.codeTab === 'sos' ? sosText() : codeText()
+      }
+
+      /* =========================================================
+   10. 刷新
+   ========================================================= */
+      function refresh() {
+        /* 陷波器的带宽是派生量：由 Q 反算，保证两栏始终自洽 */
+        if (state.type === 'notch') state.BW = qToBw(state.Q)
+        D = computeData()
+        updateHero()
+        updateMetrics()
+        updateInfo()
+        updateComponents()
+        updateCoef()
+        buildCmpBar()
+        buildLegend()
+        syncParams()
+        scheduleDraw()
+      }
+      function buildCmpBar() {
+        const bar = $('cmpBar')
+        bar.classList.toggle('on', state.compare)
+        if (!state.compare) {
+          bar.innerHTML = ''
+          return
+        }
+        bar.innerHTML =
+          `<span class="lbl">叠加</span>` +
+          PRESETS.map((p) => {
+            const on = state.cmpSet.has(p.id),
+              c = TYPES[p.st.type].accent
+            return `<button class="chip ${on ? 'on' : ''}" data-id="${p.id}" style="--c:${c};${on ? `background:${hexA(c, 0.07)};border-color:${hexA(c, 0.3)}` : ''}"><i></i>${p.label}</button>`
+          }).join('')
+        bar.querySelectorAll('.chip').forEach((c) =>
+          c.addEventListener('click', () => {
+            if (state.cmpSet.has(c.dataset.id)) state.cmpSet.delete(c.dataset.id)
+            else state.cmpSet.add(c.dataset.id)
+            refresh()
+          }),
+        )
+      }
+      function buildLegend() {
+        const items = []
+        if (state.view === 'bode') {
+          items.push(
+            `<span class="lg"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/></svg>幅值 |H| / dB</span>`,
+          )
+          items.push(
+            `<span class="lg"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="#111827" stroke-width="1.8" stroke-dasharray="5 4"/></svg>相位 φ / °</span>`,
+          )
+          if ((state.type === 'lp' || state.type === 'hp') && !state.digital) {
+            items.push(
+              `<span class="lg"><svg width="16" height="10"><rect x="1" y="1" width="14" height="8" fill="rgba(16,185,129,.18)" stroke="rgba(16,185,129,.5)"/></svg>通带允许窗</span>`,
+            )
+            items.push(
+              `<span class="lg"><svg width="16" height="10"><rect x="1" y="1" width="14" height="8" fill="rgba(239,68,68,.14)" stroke="rgba(239,68,68,.4)"/></svg>阻带禁区</span>`,
+            )
+          }
+          items.push(`<span class="lg hint">悬停可读数</span>`)
+        } else if (state.view === 'group') {
+          items.push(
+            `<span class="lg"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="#111827" stroke-width="2"/></svg>群时延 τg</span>`,
+          )
+          items.push(`<span class="lg hint">相位对频率的负导数，越平坦表示波形失真越小</span>`)
+        } else {
+          items.push(
+            `<span class="lg"><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="#111827" stroke-width="2"/></svg>${state.view === 'step' ? '阶跃响应 y(t)' : '冲激响应 h(t)'}</span>`,
+          )
+          items.push(
+            `<span class="lg hint">${state.digital ? '由 H(e^jω) 逆变换得到' : '由 H(jω) 逆变换得到'}</span>`,
+          )
+        }
+        $('legend').innerHTML = items.join('')
+        $('plotNote').textContent = state.digital
+          ? `数字域：采样率 ${fmtHz(state.fsamp)}，奈奎斯特 ${fmtHz(state.fsamp / 2)}；曲线在奈奎斯特处归于零点，低频段相对模拟原型略有翘曲。`
+          : state.type === 'lp' || state.type === 'hp'
+            ? `规格：通带至 ${fmtHz(state.fp)}（纹波 ${state.Ap} dB），阻带自 ${fmtHz(state.fs)} 起（≥ ${state.As} dB）。`
+            : `带宽 BW = f₀/Q = ${fmtHz(state.f0 / state.Q)}。`
+      }
+
+      /* =========================================================
+   11. 事件
+   ========================================================= */
+      $('viewTabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button')
+        if (!b) return
+        state.view = b.dataset.v
+        ;[...$('viewTabs').children].forEach((x) => x.classList.toggle('on', x === b))
+        buildLegend()
+        scheduleDraw()
+      })
+      $('spanSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button')
+        if (!b) return
+        state.span = +b.dataset.span
+        ;[...$('spanSeg').children].forEach((x) => x.classList.toggle('on', x === b))
+        refresh()
+      })
+      $('cmpBtn').addEventListener('click', () => {
+        state.compare = !state.compare
+        $('cmpBtn').setAttribute('aria-pressed', String(state.compare))
+        refresh()
+      })
+      $('digBtn').addEventListener('click', () => {
+        state.digital = !state.digital
+        $('digBtn').setAttribute('aria-pressed', String(state.digital))
+        buildParams()
+        refresh()
+      })
+      $('codeTabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button')
+        if (!b) return
+        state.codeTab = b.dataset.k
+        ;[...$('codeTabs').children].forEach((x) => x.classList.toggle('on', x === b))
+        updateCoef()
+      })
+      $('copyBtn').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText($('coefBox').textContent)
+          $('copyBtn').textContent = '已复制'
+        } catch (e) {
+          $('copyBtn').textContent = '复制失败'
+        }
+        setTimeout(() => ($('copyBtn').textContent = '复制'), 1400)
+      })
+      $('pngBtn').addEventListener('click', () => {
+        const a = document.createElement('a')
+        a.download = `${TYPES[state.type].name}_${state.view}.png`
+        a.href = cv.toDataURL('image/png')
+        a.click()
+      })
+      $('linkBtn').addEventListener('click', async () => {
+        const q = new URLSearchParams()
+        ;['type', 'family', 'view', 'preset'].forEach((k) => q.set(k, state[k]))
+        ;['N', 'f0', 'Q', 'depth', 'Ap', 'As', 'fp', 'fs', 'span'].forEach((k) =>
+          q.set(k, state[k]),
+        )
+        q.set('digital', state.digital ? '1' : '0')
+        q.set('fsamp', state.fsamp)
+        const host = parent !== window ? parent.location : location
+        const url = host.origin + host.pathname + '#' + q.toString()
+        try {
+          await navigator.clipboard.writeText(url)
+          $('linkBtn').textContent = '已复制'
+        } catch (e) {
+          $('linkBtn').textContent = '复制失败'
+        }
+        setTimeout(() => ($('linkBtn').textContent = '复制分享链接'), 1400)
+      })
+      cv.addEventListener('pointermove', (e) => {
+        const r = cv.getBoundingClientRect()
+        hoverX = e.clientX - r.left
+        scheduleDraw()
+      })
+      cv.addEventListener('pointerleave', () => {
+        hoverX = null
+        scheduleDraw()
+      })
+      if (typeof ResizeObserver !== 'undefined')
+        new ResizeObserver(() => scheduleDraw()).observe(wrap)
+      window.addEventListener('resize', scheduleDraw)
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault()
+          parent.postMessage({ type: 'powerlab:search' }, location.origin)
+          return
+        }
+        if (['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return
+        const ids = PRESETS.map((p) => p.id),
+          i = ids.indexOf(state.preset)
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
+          applyPreset(ids[(i + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length])
+      })
+
+      /* =========================================================
+   12. 启动
+   ========================================================= */
+      function loadHash() {
+        if (!location.hash) return
+        const q = new URLSearchParams(location.hash.slice(1))
+        const allowed = {
+          type: Object.keys(TYPES),
+          family: FAMILIES.map((f) => f.k),
+          view: ['bode', 'group', 'impulse', 'step'],
+          preset: PRESETS.map((p) => p.id),
+        }
+        Object.keys(allowed).forEach((k) => {
+          if (allowed[k].includes(q.get(k))) state[k] = q.get(k)
+        })
+        ;['N', 'f0', 'Q', 'depth', 'Ap', 'As', 'fp', 'fs', 'span'].forEach((k) => {
+          const v = parseFloat(q.get(k))
+          const bounds = {
+            N: [1, 8],
+            f0: [1, 1e6],
+            Q: [0.02, 100],
+            depth: [0, 100],
+            Ap: [0.01, 6],
+            As: [1, 120],
+            fp: [1, 1e6],
+            fs: [1, 1e7],
+            span: [2, 6],
+          }
+          if (isFinite(v))
+            state[k] = Math.max(bounds[k][0], Math.min(bounds[k][1], k === 'N' ? Math.round(v) : v))
+        })
+        state.digital = q.get('digital') === '1'
+        const fsa = parseFloat(q.get('fsamp'))
+        if (isFinite(fsa)) state.fsamp = Math.max(100, Math.min(1e7, fsa))
+        /* 链接给的是带宽而非 Q 时，按当前 f0/fs 反算 Q（refresh 会用 Q 覆盖 BW） */
+        const bwh = parseFloat(q.get('BW'))
+        if (isFinite(bwh) && !q.get('Q')) state.Q = bwToQ(bwh)
+        $('digBtn').setAttribute('aria-pressed', String(state.digital))
+        if (q.get('view'))
+          [...$('viewTabs').children].forEach((x) =>
+            x.classList.toggle('on', x.dataset.v === state.view),
+          )
+      }
+      buildRail()
+      loadHash()
+      clampState()
+      syncRail()
+      buildFamilies()
+      buildParams()
+      refresh()
+      function reportHeight() {
+        if (parent !== window)
+          parent.postMessage(
+            {
+              type: 'powerlab:resize',
+              height: Math.ceil(document.body.getBoundingClientRect().height) + 2,
+            },
+            location.origin,
+          )
+      }
+      new ResizeObserver(reportHeight).observe(document.body)
+      reportHeight()
+    </script>
+  </body>
+</html>
