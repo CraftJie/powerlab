@@ -1,87 +1,92 @@
 # 部署到 GitHub Pages
 
-站点已上线：**https://craftjie.github.io/powerlab/**
+站点地址：**https://craftjie.github.io/powerlab/**
 
-仓库：https://github.com/CraftJie/powerlab
+仓库地址：https://github.com/CraftJie/powerlab
 
 ## 当前生效的部署方式
 
-`gh-pages` 分支 + Pages 分支发布。仓库里有两个长期分支：
+**GitHub Actions 自动构建发布。** 推送到 `main` 分支后，GitHub 会自动安装依赖、
+类型检查、构建，并把 `dist` 发布到 Pages，全程不需要本地保留构建产物。
 
-| 分支 | 内容 | 作用 |
+流程定义在 `.github/workflows/deploy.yml`。
+
+Pages 设置：**Settings → Pages → Source = GitHub Actions**。
+
+| 分支 | 内容 | 说明 |
 | --- | --- | --- |
-| `main` | 源码 | 日常开发，改这里 |
-| `gh-pages` | 构建产物 | Pages 从这里取文件对外提供站点 |
+| `main` | 源码 | 日常开发分支，推送即自动发布 |
+| `gh-pages` | 旧的构建产物 | 首次上线时用的分支发布方式，现已不生效，保留作为回退方案 |
 
-Pages 设置：**Settings → Pages → Source = Deploy from a branch，分支 `gh-pages`，目录 `/ (root)`**。
+## 日常更新
 
-也就是说，`main` 上改完代码不会自动上线，需要重新构建并推送 `gh-pages`（见下方"更新网站"）。
+改完代码直接提交推送即可：
+
+```bash
+git add -A
+git commit -m "feat: 描述你的改动"
+git push
+```
+
+推送后打开 https://github.com/CraftJie/powerlab/actions 可以看到构建进度，
+约 1～2 分钟后站点更新。
 
 ## 已经做好的适配
 
 | 问题 | 处理 |
 | --- | --- |
-| 静态资源指到根路径导致白屏 | `vite.config.ts` 的 `base` 读取 `VITE_BASE`，发布时注入 `/powerlab/` |
+| 静态资源指到根路径导致白屏 | `vite.config.ts` 的 `base` 读取 `VITE_BASE`，工作流按仓库名自动注入 `/powerlab/` |
 | 刷新子路由返回 404 | 构建后把 `index.html` 复制成 `404.html`，Pages 回退到它，Vue Router 再接管路由 |
 | Jekyll 处理干扰 | `public/.nojekyll` |
-| 中文文件名 | `.gitattributes` 统一换行符，避免跨平台差异 |
+| 跨平台换行符差异 | `.gitattributes`，`.cmd` 强制 CRLF |
+| CI 中依赖安装脚本被跳过 | `pnpm-workspace.yaml` 声明 `onlyBuiltDependencies` |
+
+`base` 的推导规则写在 `deploy.yml` 里：仓库名是 `<用户名>.github.io` 时用 `/`，
+其他仓库名用 `/<仓库名>/`。所以换仓库名或换账号都不需要改配置。
 
 本地开发完全不受影响：不设 `VITE_BASE` 时 `base` 就是 `/`，`打开网站.cmd` 照旧。
 
-## 更新网站
+## 本地预览生产构建
 
-双击 **发布网站.cmd**。它会依次执行构建、生成 `404.html`、把 `dist` 推送到 `gh-pages` 分支，
-推到 GitHub 后 Pages 会自动重建，约一分钟后生效。
-
-脚本内部等价于：
+需要确认构建产物没问题时：
 
 ```bash
-VITE_BASE=/powerlab/ pnpm build          # 构建（含 postbuild 生成 404.html）
-cd dist && git init -b gh-pages && git add -A
-git commit -m "deploy"
-git push -f https://github.com/CraftJie/powerlab.git gh-pages
+pnpm build      # 会执行 vue-tsc 类型检查 + vite build + 生成 404.html
+pnpm preview
 ```
 
-> Windows PowerShell 设置环境变量的写法是 `$env:VITE_BASE="/powerlab/"`，
-> 命令提示符用 `set VITE_BASE=/powerlab/`。
-> Git Bash 里直接写 `VITE_BASE=/powerlab/ pnpm build` 会被当成路径改写，
-> 需要加 `MSYS_NO_PATHCONV=1` 前缀。
+`pnpm build` 生成的 `dist` 是根路径版本（`/assets/...`），只适合本地 `preview`。
+发布用的子路径版本由工作流在 CI 中构建，不需要本地操心。
 
-推送需要 GitHub 凭据。若提示认证失败，先在终端执行一次 `gh auth setup-git`。
+## 备用：切回分支发布方式
 
-## 可选的升级：改成推送即自动发布
+如果 Actions 因为额度、权限等原因不可用，可以退回 `gh-pages` 分支发布：
 
-仓库里已经准备好了 `.github/workflows/deploy.yml`，推送后由 GitHub Actions
-自动完成 `pnpm install`、构建和发布，不再需要手动跑 `发布网站.cmd`。
+1. 本地双击 **发布网站.cmd**，它会构建并把 `dist` 推送到 `gh-pages` 分支
+2. 仓库 **Settings → Pages**，Source 改为 `Deploy from a branch`，分支 `gh-pages`、目录 `/ (root)`
 
-启用步骤：
+之后每次更新都要重新运行这个脚本。
 
-1. 把本地仓库推送上去（该文件当前还没上传）：`git push origin main`
-2. 仓库 **Settings → Pages**，把 **Source** 改为 **`GitHub Actions`**
-3. 之后每次 push 到 `main` 都会自动发布
-
-工作流里 `VITE_BASE` 会按仓库名自动推导：仓库名是 `<用户名>.github.io` 时用 `/`，
-其他仓库名用 `/<仓库名>/`。
-
-> 如果 `git push` 报 workflow 相关权限错误，说明本机 gh 的 token 缺少 `workflow` 权限，
-> 执行 `gh auth refresh -s workflow` 重新授权后再推送。
-
-## 换仓库名或换账号时
-
-需要同步修改三处：
-
-1. `DEPLOY.md` 与 `发布网站.cmd` 里的仓库地址
-2. 发布时的 `VITE_BASE`：仓库名是 `<用户名>.github.io` 时用 `/`，否则用 `/<仓库名>/`
-3. 工作流会自动推导，无需改动
+> 脚本里推送需要 GitHub 凭据。若提示认证失败，先在终端执行 `gh auth setup-git`。
+> Git Bash 里手动构建要加 `MSYS_NO_PATHCONV=1` 前缀，否则 `/powerlab/` 会被当成路径改写。
 
 ## 常见问题
 
 **页面空白，控制台报 404 找不到 `/assets/xxx.js`**
-`base` 与仓库名不匹配。确认构建时 `VITE_BASE=/powerlab/`（对应仓库名 powerlab）。
+`base` 与仓库名不匹配。检查 `deploy.yml` 里 `VITE_BASE` 的推导逻辑，或仓库名是否改过。
 
 **首页正常，点进某个工具后刷新变成 404**
-`dist/404.html` 没有生成。确认构建走的是 `package.json` 里的 `build`，
-它会在 `vite build` 之后执行 `node scripts/postbuild.mjs`。
+`dist/404.html` 没有生成。确认构建命令是 `package.json` 里的 `build`，
+它在 `vite build` 之后会执行 `node scripts/postbuild.mjs`。
 
-**发布成功但仍是旧内容**
-浏览器缓存。用无痕窗口确认，或在 Pages 设置里重新触发一次部署。
+**Actions 报 `ERR_PNPM_OUTDATED_LOCKFILE`**
+`package.json` 的依赖与 `pnpm-lock.yaml` 不一致。本地执行 `pnpm install`
+后提交更新过的锁文件。
+
+**发布成功但页面还是旧的**
+浏览器缓存，用无痕窗口确认；或在 Actions 里重新运行一次工作流。
+
+## 自定义域名
+
+在 `public/` 下放一个 `CNAME` 文件，内容写域名（如 `powerlab.example.com`），
+再在仓库 Settings → Pages 里填同一个域名，`base` 保持推导结果不变。
